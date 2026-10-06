@@ -1,18 +1,28 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  onUnmounted,
+  ref,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
 import { storeToRefs } from 'pinia'
 import { useStatisticsStore } from '@/stores/statistics'
 import { useAuthStore } from '@/stores/auth'
 import { use_async_action } from '@/composables/use_async_action'
-import TrendChart from '@/components/charts/TrendChart.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
 import Dialog from '@/components/ui/Dialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Select from '@/components/ui/Select.vue'
 import { format_datetime } from '@/utils/format'
+
+/** 异步组件：TrendChart 静态链会拖入 ECharts（约 180 kB gzip），改为按需加载 */
+const TrendChart = defineAsyncComponent(() => import('@/components/charts/TrendChart.vue'))
 
 const AUTO_REFRESH_INTERVAL_MS = 60000
 
@@ -108,12 +118,51 @@ async function confirm_reset() {
 
 let refresh_timer = null
 
+function start_timer() {
+  if (refresh_timer) return
+  refresh_timer = setInterval(refresh, AUTO_REFRESH_INTERVAL_MS)
+}
+
+function stop_timer() {
+  if (!refresh_timer) return
+  clearInterval(refresh_timer)
+  refresh_timer = null
+}
+
+/** 页面不可见时暂停 60s 轮询与图表重算，回到前台立即刷新一次 */
+function handle_visibility_change() {
+  if (document.visibilityState === 'visible') {
+    refresh()
+    start_timer()
+  } else {
+    stop_timer()
+  }
+}
+
 onMounted(() => {
   refresh()
-  refresh_timer = setInterval(refresh, AUTO_REFRESH_INTERVAL_MS)
+  start_timer()
+  document.addEventListener('visibilitychange', handle_visibility_change)
 })
 
-onUnmounted(() => clearInterval(refresh_timer))
+// KeepAlive 缓存：切走时暂停轮询，切回时刷新一次并恢复（首次激活由 onMounted 负责）
+let activated_once = false
+onActivated(() => {
+  if (!activated_once) {
+    activated_once = true
+    return
+  }
+  if (document.visibilityState !== 'visible') return
+  refresh()
+  start_timer()
+})
+
+onDeactivated(() => stop_timer())
+
+onUnmounted(() => {
+  stop_timer()
+  document.removeEventListener('visibilitychange', handle_visibility_change)
+})
 </script>
 
 <template>

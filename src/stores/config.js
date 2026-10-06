@@ -7,6 +7,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { http } from '@/utils/http'
+import { deep_equal } from '@/utils/equals'
 import { get_nested, set_nested } from '@/utils/format'
 import {
   each_message_item,
@@ -53,7 +54,7 @@ export const useConfigStore = defineStore('config', () => {
     for (const [key, field] of Object.entries(schema.value.properties || {})) {
       const old_value = get_nested(config_data.value, key)
       const new_value = get_nested(draft.value, key)
-      if (JSON.stringify(old_value) !== JSON.stringify(new_value)) {
+      if (!deep_equal(old_value, new_value)) {
         result.push({ key, label: field.title || key, old_value, new_value })
       }
     }
@@ -68,9 +69,7 @@ export const useConfigStore = defineStore('config', () => {
     for (const [key, field] of Object.entries(env_schema.value?.properties || {})) {
       const old_value = env_values.value[key]
       const new_value = env_draft.value[key]
-      if (
-        JSON.stringify(old_value ?? field.default) !== JSON.stringify(new_value ?? field.default)
-      ) {
+      if (!deep_equal(old_value ?? field.default, new_value ?? field.default)) {
         result.push({ key, label: field.title || key, old_value, new_value })
       }
     }
@@ -270,7 +269,7 @@ export const useConfigStore = defineStore('config', () => {
     const overrides = {}
     each_message_item(messages_tree.value, (item) => {
       const current = message_value(item)
-      if (JSON.stringify(current) !== JSON.stringify(item.base_value)) {
+      if (!deep_equal(current, item.base_value)) {
         overrides[item.key] = current
       }
     })

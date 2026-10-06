@@ -100,20 +100,39 @@ function open_studio_result(task) {
   if (task.result?.url) window.open(task.result.url, '_blank', 'noopener')
 }
 
+/**
+ * 运行中任务的「耗时」需要实时走动，但只在抽屉打开时才需要：
+ * 抽屉关闭时停掉计时器，避免全局常驻的每秒组件更新。
+ */
 watch(open, (value) => {
-  if (value) task_store.fetch_tasks().catch((error) => console.warn('fetch_tasks failed', error))
+  if (value) {
+    task_store.fetch_tasks().catch((error) => console.warn('fetch_tasks failed', error))
+    start_clock()
+  } else {
+    stop_clock()
+  }
 })
+
+function start_clock() {
+  if (clock_timer) return
+  clock_timer = setInterval(() => {
+    clock.value += 1
+  }, 1000)
+}
+
+function stop_clock() {
+  if (!clock_timer) return
+  clearInterval(clock_timer)
+  clock_timer = null
+}
 
 onMounted(() => {
   task_store.init()
   task_store.fetch_tasks().catch((error) => console.warn('fetch_tasks failed', error))
-  clock_timer = setInterval(() => {
-    clock.value += 1
-  }, 1000)
 })
 
 onUnmounted(() => {
-  if (clock_timer) clearInterval(clock_timer)
+  stop_clock()
   task_store.dispose()
 })
 </script>

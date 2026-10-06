@@ -65,8 +65,9 @@ const ANSI_BG_COLORS = {
   107: '#f4f4f5',
 }
 
-function foreground_palette() {
-  return useThemeStore().is_dark ? ANSI_COLORS_DARK : ANSI_COLORS_LIGHT
+function foreground_palette(is_dark) {
+  const dark = is_dark ?? useThemeStore().is_dark
+  return dark ? ANSI_COLORS_DARK : ANSI_COLORS_LIGHT
 }
 
 const ANSI_PATTERN = /\x1b\[([0-9;]*)m/g
@@ -79,10 +80,14 @@ function escape_html(text) {
     .replace(/"/g, '&quot;')
 }
 
-/** 将 ANSI 彩色文本转换为安全 HTML（文本已转义，可安全用于 v-html）。 */
-export function ansi_to_html(raw) {
+/**
+ * 将 ANSI 彩色文本转换为安全 HTML（文本已转义，可安全用于 v-html）。
+ *
+ * `is_dark` 由调用方（视图）传入，避免在渲染路径上访问 store；省略时回退到主题 store。
+ */
+export function ansi_to_html(raw, is_dark) {
   if (!raw) return ''
-  const colors = foreground_palette()
+  const colors = foreground_palette(is_dark)
   const escaped = escape_html(raw)
   const styles = new Set()
   let html = ''
@@ -125,5 +130,22 @@ export function ansi_to_html(raw) {
   }
   html += escaped.slice(index)
   if (depth > 0) html += '</span>'.repeat(depth)
+  return html
+}
+
+/**
+ * 带缓存的 ANSI → HTML：同一条日志项在同一主题下只解析一次。
+ *
+ * 缓存放模块级 WeakMap（不挂在日志项上）：避免往响应式数据写属性导致的渲染循环，
+ * 日志项被丢弃后缓存随 GC 释放。
+ */
+const html_cache = new WeakMap()
+
+export function cached_ansi_html(item, is_dark) {
+  if (!item?.ansi) return ''
+  const cached = html_cache.get(item)
+  if (cached && cached.is_dark === is_dark) return cached.html
+  const html = ansi_to_html(item.ansi, is_dark)
+  html_cache.set(item, { is_dark, html })
   return html
 }

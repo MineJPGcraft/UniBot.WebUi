@@ -4,6 +4,7 @@
  * 树节点形如 `{ name, path, label, count, modified_count, children, items }`；
  * 叶子消息项形如 `{ key, path, value, base_value, is_list, placeholders, modified }`。
  */
+import { deep_equal } from '@/utils/equals'
 
 /** 深度遍历命名空间树，对每个叶子消息项执行回调。 */
 export function each_message_item(nodes, callback) {
@@ -20,12 +21,12 @@ export function message_value(item, draft) {
 
 /** 某条消息是否相对默认译文被改动（即用户已覆盖）。 */
 export function message_modified(item, draft) {
-  return JSON.stringify(message_value(item, draft)) !== JSON.stringify(item.base_value)
+  return !deep_equal(message_value(item, draft), item.base_value)
 }
 
 /** 某条消息是否有**未保存**的草稿改动（草稿值 ≠ 服务端生效值）。 */
 export function message_pending(item, draft) {
-  return item.key in draft && JSON.stringify(draft[item.key]) !== JSON.stringify(item.value)
+  return item.key in draft && !deep_equal(draft[item.key], item.value)
 }
 
 /** 统计每个命名空间**子树内的未保存改动数**：返回 `{ 路径: 数量 }`（无改动不出现在结果中）。 */

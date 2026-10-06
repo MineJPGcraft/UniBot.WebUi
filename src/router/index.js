@@ -130,4 +130,39 @@ window.addEventListener('unibot:unauthorized', () => {
   }
 })
 
+/**
+ * 空闲时预取导航目标页面的 chunk：切路由从「下载 + 解析」变为即时显示。
+ * 只预取已登录用户可能访问的页面（管理员专属页在侧边栏已按角色隐藏）。
+ */
+function prefetch_routes() {
+  const names = [
+    'DashboardView',
+    'ServersView',
+    'StatisticsView',
+    'PlayersView',
+    'LogsView',
+    'ExtensionsView',
+    'AdaptersView',
+    'PluginsView',
+    'ConfigView',
+    'SettingsView',
+  ]
+  for (const name of names) {
+    const record = router.getRoutes().find((item) => item.name === name)
+    const loader = record?.components?.default
+    if (typeof loader === 'function' && !('displayName' in loader)) loader().catch(() => {})
+  }
+}
+
+function schedule_prefetch() {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(prefetch_routes, { timeout: 3000 })
+  } else {
+    window.setTimeout(prefetch_routes, 1500)
+  }
+}
+
+// 首次导航完成后预取：不与应用启动、首屏渲染争抢带宽
+router.isReady().then(schedule_prefetch)
+
 export default router

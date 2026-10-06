@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onActivated, onMounted } from 'vue'
 import { Icon } from '@iconify/vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -13,21 +13,23 @@ import Progress from '@/components/ui/Progress.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SetupGuide from '@/components/SetupGuide.vue'
 import { format_uptime, level_class, format_mb } from '@/utils/format'
-import { ansi_to_html } from '@/utils/ansi'
+import { cached_ansi_html } from '@/utils/ansi'
+import { useThemeStore } from '@/stores/theme'
 import { server_type_icon, server_type_label } from '@/utils/server'
 
 const router = useRouter()
 const { t } = useI18n()
+const { is_dark } = storeToRefs(useThemeStore())
 const status_store = useStatusStore()
 const server_store = useServerStore()
 const log_store = useLogStore()
 const { status } = storeToRefs(status_store)
 const { server_list } = storeToRefs(server_store)
-const { live_logs } = storeToRefs(log_store)
+const { recent_logs } = storeToRefs(log_store)
 const { connection_state } = use_websocket()
 
-/** 首页展示最近 80 条实时日志，最新在上 */
-const display_logs = computed(() => [...live_logs.value].reverse().slice(0, 80))
+/** 首页展示最近 80 条实时日志（倒序缓存由 store 维护，此处直接取用） */
+const display_logs = computed(() => recent_logs.value)
 
 const memory_percent = computed(() => {
   const memory_mb = status.value?.memory_mb || 0
@@ -63,6 +65,16 @@ onMounted(async () => {
   server_store.fetch_server_list().catch((error) => console.warn('fetch_server_list failed', error))
   // 实时日志由共享 store 缓存，离开页面再回来日志仍保留
   log_store.init_live()
+})
+
+// 页面被 KeepAlive 缓存：切回时静默刷新服务器列表（首次挂载由 onMounted 负责，不重复请求）
+let activated_once = false
+onActivated(() => {
+  if (!activated_once) {
+    activated_once = true
+    return
+  }
+  server_store.fetch_server_list().catch((error) => console.warn('fetch_server_list failed', error))
 })
 </script>
 
@@ -180,7 +192,7 @@ onMounted(async () => {
           </RouterLink>
         </div>
         <div class="log-stream">
-          <div v-if="live_logs.length === 0" class="log-placeholder">
+          <div v-if="display_logs.length === 0" class="log-placeholder">
             {{ t('dashboard.dashboard_logs_waiting') }}
           </div>
           <div
@@ -190,7 +202,7 @@ onMounted(async () => {
           >
             <!-- 新推送带 ANSI 彩色行：整行渲染（含级别颜色与模块名天蓝下划线） -->
             <template v-if="log.ansi">
-              <span class="log-ansi" v-html="ansi_to_html(log.ansi)" />
+              <span class="log-ansi" v-html="cached_ansi_html(log, is_dark)" />
             </template>
             <!-- 旧缓存无 ANSI：回退分列渲染 -->
             <template v-else>

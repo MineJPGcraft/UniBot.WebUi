@@ -11,7 +11,7 @@
  * 本文件只负责：页签切换、URL query 同步（tab / group / key / extension）、
  * 首屏数据加载，以及 Config.toml / .env 的源码编辑弹窗。
  */
-import { ref, watch } from 'vue'
+import { defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
@@ -23,11 +23,14 @@ import Button from '@/components/ui/Button.vue'
 import Dialog from '@/components/ui/Dialog.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import Tabs from '@/components/ui/Tabs.vue'
-import CodeEditor from '@/components/ui/CodeEditor.vue'
 import ConfigTomlPanel from '@/components/config/ConfigTomlPanel.vue'
 import ConfigEnvPanel from '@/components/config/ConfigEnvPanel.vue'
 import ConfigMessagesPanel from '@/components/config/ConfigMessagesPanel.vue'
 import ConfigExtensionsPanel from '@/components/config/ConfigExtensionsPanel.vue'
+
+// 异步组件：CodeEditor 依赖整条 CodeMirror，仅源码编辑弹窗用到，
+// 改为惰性加载，配置页挂载时不再阻塞路由切换。
+const CodeEditor = defineAsyncComponent(() => import('@/components/ui/CodeEditor.vue'))
 
 const config_store = useConfigStore()
 const toast = use_toast()

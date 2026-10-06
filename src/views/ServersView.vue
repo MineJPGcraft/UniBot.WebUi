@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onActivated, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
@@ -38,6 +38,16 @@ const broadcasting = ref(false)
 
 onMounted(() => {
   refresh()
+})
+
+// 页面被 KeepAlive 缓存：切回时静默刷新列表（首次挂载由 onMounted 负责，不重复请求）
+let activated_once = false
+onActivated(() => {
+  if (!activated_once) {
+    activated_once = true
+    return
+  }
+  server_store.fetch_server_list().catch((error) => console.warn('fetch_server_list failed', error))
 })
 
 async function refresh() {

@@ -14,6 +14,9 @@ const LOG_LINE_PATTERN =
 /** 实时日志缓存上限（跨页面共享，超出后丢弃最早的） */
 const MAX_LIVE_LOGS = 500
 
+/** 首页展示的最近日志条数（倒序缓存，避免每次推送重建数组） */
+const MAX_RECENT_LOGS = 80
+
 function parse_line(raw) {
   const match = raw.text.match(LOG_LINE_PATTERN)
   if (match) {
@@ -100,6 +103,8 @@ export const useLogStore = defineStore('log', () => {
   // 每收到一条新日志自增，供页面 watch 触发自动滚动
   // （watch 数组 ref 的 push 不会触发，必须依赖该计数器）
   const live_version = ref(0)
+  /** 最新日志（倒序，上限 MAX_RECENT_LOGS）：供首页直接渲染，无需每次 reverse + slice */
+  const recent_logs = ref([])
   // 订阅句柄仅保存以防丢失：实时日志订阅是应用生命周期级的单例，
   // 缓存跨页面保留，登出时由 clear_live() 清空数据、连接由 use_websocket 统一管理
   let live_subscription = null
@@ -115,6 +120,11 @@ export const useLogStore = defineStore('log', () => {
     live_logs.value.push(log)
     if (live_logs.value.length > MAX_LIVE_LOGS) {
       live_logs.value.splice(0, live_logs.value.length - MAX_LIVE_LOGS)
+    }
+    // 倒序缓存：unshift 后截断，单次开销 O(上限)，与总条数无关
+    recent_logs.value.unshift(log)
+    if (recent_logs.value.length > MAX_RECENT_LOGS) {
+      recent_logs.value.length = MAX_RECENT_LOGS
     }
     live_version.value += 1
   }
@@ -137,6 +147,7 @@ export const useLogStore = defineStore('log', () => {
 
   function clear_live() {
     live_logs.value = []
+    recent_logs.value = []
     live_max_seq.value = 0
   }
 
@@ -151,6 +162,7 @@ export const useLogStore = defineStore('log', () => {
     keyword_filter,
     loading,
     live_logs,
+    recent_logs,
     live_version,
     fetch_file_list,
     fetch_content,

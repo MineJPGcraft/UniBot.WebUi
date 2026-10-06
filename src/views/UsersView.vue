@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onActivated, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
 import { storeToRefs } from 'pinia'
@@ -54,6 +54,16 @@ const deleting = ref(false)
 
 onMounted(() => {
   refresh()
+})
+
+// 页面被 KeepAlive 缓存：切回时静默刷新用户列表（首次挂载由 onMounted 负责，不重复请求）
+let activated_once = false
+onActivated(() => {
+  if (!activated_once) {
+    activated_once = true
+    return
+  }
+  user_store.fetch_users().catch((error) => console.warn('fetch_users failed', error))
 })
 
 async function refresh() {

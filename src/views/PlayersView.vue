@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onActivated, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
 import { storeToRefs } from 'pinia'
@@ -35,6 +35,16 @@ const unbinding = ref(false)
 
 onMounted(() => {
   refresh()
+})
+
+// 页面被 KeepAlive 缓存：切回时静默刷新绑定列表（首次挂载由 onMounted 负责，不重复请求）
+let activated_once = false
+onActivated(() => {
+  if (!activated_once) {
+    activated_once = true
+    return
+  }
+  player_store.fetch_bindings().catch((error) => console.warn('fetch_bindings failed', error))
 })
 
 async function refresh() {

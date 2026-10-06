@@ -13,11 +13,13 @@ import Pagination from '@/components/ui/Pagination.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import { format_bytes, format_datetime, level_class } from '@/utils/format'
-import { ansi_to_html } from '@/utils/ansi'
+import { cached_ansi_html } from '@/utils/ansi'
+import { useThemeStore } from '@/stores/theme'
 
 const log_store = useLogStore()
 const { run } = use_async_action()
 const { t } = useI18n()
+const { is_dark } = storeToRefs(useThemeStore())
 const {
   file_list,
   current_file,
@@ -246,7 +248,7 @@ function handle_page_change(target_page) {
         >
           <!-- 新推送带 ANSI 彩色行：整行渲染（含级别颜色与模块名天蓝下划线） -->
           <template v-if="log.ansi">
-            <span class="log-ansi" v-html="ansi_to_html(log.ansi)" />
+            <span class="log-ansi" v-html="cached_ansi_html(log, is_dark)" />
           </template>
           <!-- 旧缓存无 ANSI：回退分列渲染 -->
           <template v-else>
@@ -462,6 +464,10 @@ function handle_page_change(target_page) {
   display: flex;
   gap: var(--space-2);
   padding: 1px 0;
+  /* 屏外日志行跳过布局与绘制（低成本虚拟化替代），
+     同时限制重排影响范围，避免新日志把整个列表重新布局 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 20px;
 }
 
 .line-no {

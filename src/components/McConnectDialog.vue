@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
 import { storeToRefs } from 'pinia'
@@ -9,7 +9,11 @@ import Dialog from '@/components/ui/Dialog.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import Input from '@/components/ui/Input.vue'
 import Button from '@/components/ui/Button.vue'
-import CodePanel from '@/components/ui/CodePanel.vue'
+
+// 异步组件：CodePanel 静态链会拖入整条 CodeMirror（约 125 kB gzip），
+// 而它只在用户点开本弹窗并切到对应页签时才会显示，改为按需加载，
+// 避免首页路由把编辑器链路一起下载。
+const CodePanel = defineAsyncComponent(() => import('@/components/ui/CodePanel.vue'))
 
 const open = defineModel({ type: Boolean, default: false })
 

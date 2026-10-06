@@ -12,6 +12,21 @@ import { useStatusStore } from '@/stores/status'
 import { use_websocket } from '@/composables/use_websocket'
 import { use_locale_refresh } from '@/composables/use_locale_refresh'
 
+/**
+ * 需要缓存复用的页面（按组件名匹配，`<script setup>` 由编译器生成 __name）：
+ * 数据稳定、进入即拉取列表的只读页；切回时不再重新挂载与请求。
+ * 视图内以 `onActivated` 静默刷新，保证缓存期间数据不过期。
+ * 不缓存：Config 等长表单页（保留草稿会与"离开即丢弃"的预期冲突）、
+ * 详情页（路由参数变化）、含本地输入状态的 Logs / Extensions / Adapters / Plugins。
+ */
+const KEEP_ALIVE_VIEWS = [
+  'DashboardView',
+  'ServersView',
+  'PlayersView',
+  'UsersView',
+  'StatisticsView',
+]
+
 const auth_store = useAuthStore()
 const status_store = useStatusStore()
 const { status } = storeToRefs(status_store)
@@ -40,8 +55,13 @@ onUnmounted(() => {
       <TopBar />
       <main class="app-content">
         <RouterView v-slot="{ Component }">
+          <!-- KeepAlive：数据稳定的页面切走后保留实例（含滚动位置与已取数据），切回即时显示。
+               过渡保持 out-in 但缩短到 150ms（见 main.css 的 .fade-slide-*）：
+               out-in 能保证任一时刻只有一个页面在流内，不会把 app-content 的滚动高度顶起来。 -->
           <transition name="fade-slide" mode="out-in">
-            <component :is="Component" />
+            <KeepAlive :include="KEEP_ALIVE_VIEWS">
+              <component :is="Component" />
+            </KeepAlive>
           </transition>
         </RouterView>
       </main>

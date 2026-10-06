@@ -15,6 +15,7 @@
 import { computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
+import { create_change_detector } from '@/utils/equals'
 import Button from './Button.vue'
 import Spinner from './Spinner.vue'
 import EmptyState from './EmptyState.vue'
@@ -56,6 +57,9 @@ const emit = defineEmits(['save', 'change', 'update'])
 const { t } = useI18n()
 
 const draft = reactive({})
+
+/** 字段级变更判定器：按「原值 / 草稿值引用」缓存，避免每次渲染全表深比较 */
+const is_field_changed = create_change_detector()
 
 const field_list = computed(() => schema_fields(props.schema, props.fields))
 
@@ -108,7 +112,7 @@ watch(
   },
 )
 
-/** 已改动字段 key 集合 */
+/** 已改动字段 key 集合（首次比较后按「原值 / 草稿值引用」缓存，输入时只重算改动字段） */
 const changed_keys = computed(() => {
   const changed = new Set()
   for (const field of field_list.value) {
@@ -116,7 +120,7 @@ const changed_keys = computed(() => {
     const original = read_value(props.values, field.key)
     const normalized_current = normalize_value(field.schema, field.key, current)
     const normalized_original = normalize_value(field.schema, field.key, original)
-    if (JSON.stringify(normalized_current) !== JSON.stringify(normalized_original)) {
+    if (is_field_changed(field.key, normalized_original, normalized_current)) {
       changed.add(field.key)
     }
   }

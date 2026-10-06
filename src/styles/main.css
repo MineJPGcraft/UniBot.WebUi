@@ -390,20 +390,20 @@ ol {
   border-bottom: none;
 }
 
-/* 路由切换过渡 */
+/* 路由切换过渡：out-in（见 AppLayout）单一元素在流内，
+   时长压到 150ms：只做状态反馈，不额外拖慢切页体感 */
 .fade-slide-enter-active,
 .fade-slide-leave-active {
   transition:
-    opacity var(--transition),
-    transform var(--transition);
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
 }
 
 .fade-slide-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(4px);
 }
 
 .fade-slide-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
 }
