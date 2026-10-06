@@ -75,7 +75,7 @@ async function toggle_adapter(adapter, enabled) {
   toggling_adapter.value = adapter.id
   const ok = await run(
     () => adapter_store.toggle_register(adapter.name, adapter.module_name, enabled),
-    t('common.operation_failed'),
+    t('adapters.toggle_failed'),
   )
   toggling_adapter.value = ''
   if (ok) {

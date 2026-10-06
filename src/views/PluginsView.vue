@@ -79,7 +79,7 @@ async function toggle_plugin(plugin, enabled) {
     )
     ask_restart(t('plugins.restart_after_toggle_confirm', { name: display_name }))
   } catch (error) {
-    toast.error(error.message || t('common.operation_failed'))
+    toast.error(error.message || t('plugins.toggle_failed'))
   } finally {
     toggling.value = ''
   }

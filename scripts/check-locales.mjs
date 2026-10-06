@@ -8,7 +8,12 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 // 借助含消息编译器的完整构建（esm-bundler 不导出 compile）
-const vi18n = await import(join(dirname(fileURLToPath(import.meta.url)), '../node_modules/vue-i18n/dist/vue-i18n.esm-browser.js'))
+const vi18n = await import(
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    '../node_modules/vue-i18n/dist/vue-i18n.esm-browser.js',
+  )
+)
 
 const MESSAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), '../src/i18n/messages')
 const LOCALES = ['zh', 'en']
@@ -37,7 +42,12 @@ for (const file of readdirSync(MESSAGES_DIR).filter((name) => name.endsWith('.js
       }
       try {
         // 独立实例逐条注册并触发编译，避免跨键缓存干扰
-        const i18n = vi18n.createI18n({ legacy: false, locale, fallbackLocale: locale, messages: { [locale]: {} } })
+        const i18n = vi18n.createI18n({
+          legacy: false,
+          locale,
+          fallbackLocale: locale,
+          messages: { [locale]: {} },
+        })
         i18n.global.setLocaleMessage(locale, { [key]: value })
         i18n.global.t(key)
       } catch (error) {

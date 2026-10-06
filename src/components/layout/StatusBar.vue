@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { load as load_poem_sentence } from 'jinrishici'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { useStatusStore } from '@/stores/status'
-import { use_poem } from '@/composables/use_poem'
 import { format_uptime, format_mb } from '@/utils/format'
 
 const { t } = useI18n()
@@ -12,7 +12,22 @@ const { status } = storeToRefs(status_store)
 
 const uptime_text = computed(() => format_uptime(status.value?.uptime))
 
-const { poem, loading, load_poem } = use_poem()
+const poem = ref('')
+const loading = ref(false)
+
+function load_poem() {
+  loading.value = true
+  load_poem_sentence(
+    (result) => {
+      const { content, origin } = result.data
+      poem.value = `${content}  —— 《${origin.title}》${origin.dynasty} · ${origin.author}`
+      loading.value = false
+    },
+    () => {
+      loading.value = false
+    },
+  )
+}
 
 onMounted(load_poem)
 </script>

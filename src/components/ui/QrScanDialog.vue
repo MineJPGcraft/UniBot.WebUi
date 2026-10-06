@@ -2,10 +2,26 @@
 import { onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Icon } from '@iconify/vue'
+import { t_global } from '@/i18n'
+import { api_url } from '@/utils/http'
 import Dialog from './Dialog.vue'
 import Button from './Button.vue'
 import Spinner from './Spinner.vue'
-import { use_qq_qr_connect, QR_LOGIN_STATE } from '@/composables/use_qq_qr_connect'
+
+const QR_LOGIN_STATE = {
+  PENDING: 'pending',
+  COMPLETED: 'completed',
+  FAILED: 'failed',
+  CANCELLED: 'cancelled',
+}
+
+const TERMINAL_STATES = new Set([
+  QR_LOGIN_STATE.COMPLETED,
+  QR_LOGIN_STATE.FAILED,
+  QR_LOGIN_STATE.CANCELLED,
+])
+
+const LOGIN_TIMEOUT_MS = 120000
 
 const { t } = useI18n()
 
@@ -18,13 +34,109 @@ const props = defineProps({
 
 const emit = defineEmits(['update:open', 'success'])
 
-const { creating, polling, login, start_login, poll_login, cancel_login } = use_qq_qr_connect()
+const creating = ref(false)
+const polling = ref(false)
+const login = ref(null)
+let event_source = null
+let terminal_settle = null
+let timeout_timer = null
 
 const error_message = ref('')
 let poll_task = null
 
 /** 当前登录是否处于可展示二维码的状态 */
 const show_qr = ref(false)
+
+function close_source() {
+  if (!event_source) return
+  event_source.close()
+  event_source = null
+}
+
+function clear_timeout() {
+  if (!timeout_timer) return
+  clearTimeout(timeout_timer)
+  timeout_timer = null
+}
+
+function settle_terminal(data) {
+  clear_timeout()
+  if (!terminal_settle) return
+  const { resolve } = terminal_settle
+  terminal_settle = null
+  polling.value = false
+  resolve(data)
+}
+
+function handle_terminal(data) {
+  login.value = data
+  settle_terminal(data)
+  close_source()
+}
+
+function start_login(options = {}) {
+  creating.value = true
+  return new Promise((resolve, reject) => {
+    const query = new URLSearchParams({
+      source: options.source || '',
+      env: options.env || 'production',
+    })
+    const url = `${api_url('/api/connectors/qq/qr/login/stream')}?${query}`
+    const source = new EventSource(url, { withCredentials: true })
+    let first_settled = false
+
+    source.addEventListener('qr', (event) => {
+      const data = JSON.parse(event.data)
+      login.value = data
+      if (!first_settled) {
+        first_settled = true
+        creating.value = false
+        resolve(data)
+      }
+      if (TERMINAL_STATES.has(data.state)) handle_terminal(data)
+    })
+
+    source.onerror = () => {
+      if (!first_settled) {
+        first_settled = true
+        creating.value = false
+        reject(new Error(t_global('ui.qq_connect_stream_failed')))
+        close_source()
+        return
+      }
+      handle_terminal({
+        state: QR_LOGIN_STATE.FAILED,
+        error: t_global('ui.qq_connect_stream_interrupted'),
+      })
+    }
+
+    event_source = source
+  })
+}
+
+function poll_login() {
+  polling.value = true
+  return new Promise((resolve) => {
+    const data = login.value
+    if (data && TERMINAL_STATES.has(data.state)) {
+      polling.value = false
+      resolve(data)
+      return
+    }
+    terminal_settle = { resolve }
+    timeout_timer = setTimeout(() => {
+      settle_terminal({
+        state: QR_LOGIN_STATE.FAILED,
+        error: t_global('ui.qq_connect_wait_timeout'),
+      })
+    }, LOGIN_TIMEOUT_MS)
+  })
+}
+
+function cancel_login() {
+  close_source()
+  settle_terminal({ state: QR_LOGIN_STATE.CANCELLED, error: t_global('ui.qq_connect_cancelled') })
+}
 
 watch(
   () => props.open,

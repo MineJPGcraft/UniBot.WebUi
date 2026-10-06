@@ -3,6 +3,9 @@
  * - 通过 HttpOnly cookie 自动携带 access_token 认证
  * - 30 秒心跳，断线自动重连
  * - 支持按事件类型订阅/取消订阅，事件通过回调分发
+ * - 每次连接分配递增 generation：旧 socket 的迟到事件（onopen / onmessage /
+ *   onclose / onerror）先比对 generation 与当前 socket，不匹配直接丢弃，
+ *   避免旧连接把新连接的 connection_state 与心跳状态改坏。
  */
 import { ref } from 'vue'
 import { API_BASE, is_authenticated } from '@/utils/http'
@@ -12,16 +15,20 @@ const event_listeners = new Map() // event_type -> Set<callback>
 const subscribed_events = new Set()
 
 let socket = null
+/** 当前有效连接的代号；每次 connect / disconnect 递增，用于丢弃过期 socket 事件 */
+let connection_generation = 0
 let heartbeat_timer = null
 let reconnect_timer = null
 let reconnect_delay = 1000
 let manual_close = false
 
 function build_url() {
-  // 开发模式下直连后端（Vite 不代理 WebSocket），生产模式走同源
+  // 生产模式走同源；开发模式下 Vite 不代理 WebSocket，需直连后端，
+  // 地址由 `VITE_WEBSOCKET_HOST` 配置（见 .env.development），未配置时按 8000 端口回退。
   // access_token 通过 HttpOnly cookie 自动随 WebSocket 握手发送
   const is_dev = import.meta.env.DEV
-  const host = is_dev ? `${window.location.hostname}:8000` : window.location.host
+  const dev_host = import.meta.env.VITE_WEBSOCKET_HOST || `${window.location.hostname}:8000`
+  const host = is_dev ? dev_host : window.location.host
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
   return `${protocol}://${host}${API_BASE}/ws`
 }
@@ -62,10 +69,17 @@ function connect() {
     return
 
   manual_close = false
+  connection_generation += 1
+  const generation = connection_generation
   connection_state.value = 'connecting'
-  socket = new WebSocket(build_url())
+  const current = new WebSocket(build_url())
+  socket = current
 
-  socket.onopen = () => {
+  /** 事件是否仍来自当前有效连接（旧 socket 的迟到事件一律丢弃） */
+  const is_current = () => generation === connection_generation && socket === current
+
+  current.onopen = () => {
+    if (!is_current()) return
     connection_state.value = 'connected'
     reconnect_delay = 1000
     start_heartbeat()
@@ -75,7 +89,8 @@ function connect() {
     }
   }
 
-  socket.onmessage = (event) => {
+  current.onmessage = (event) => {
+    if (!is_current()) return
     let message
     try {
       message = JSON.parse(event.data)
@@ -88,19 +103,23 @@ function connect() {
     }
   }
 
-  socket.onclose = () => {
+  current.onclose = () => {
+    if (!is_current()) return
     connection_state.value = 'disconnected'
     stop_heartbeat()
     schedule_reconnect()
   }
 
-  socket.onerror = () => {
-    socket?.close()
+  current.onerror = () => {
+    if (!is_current()) return
+    current.close()
   }
 }
 
 function disconnect() {
   manual_close = true
+  // 递增代号：使旧 socket 可能尚未触发的 onclose / onmessage 全部失效
+  connection_generation += 1
   stop_heartbeat()
   if (reconnect_timer) {
     clearTimeout(reconnect_timer)

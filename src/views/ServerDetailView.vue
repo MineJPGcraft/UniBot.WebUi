@@ -33,12 +33,14 @@ const player_list = ref([])
 const loading = ref(true)
 const executing = ref(false)
 
-// 终端：[{ kind: 'command' | 'response' | 'error', text, time }]
+// 终端：[{ id, kind: 'command' | 'response' | 'error', text, time }]
 const terminal_lines = ref([])
 const command_input = ref('')
 const command_history = ref([])
 const history_index = ref(-1)
 const terminal_ref = ref(null)
+/** 终端行自增 id（列表渲染的稳定 key，避免行内状态随位置复用） */
+let terminal_line_sequence = 0
 
 let unsubscribe_player = null
 
@@ -60,7 +62,8 @@ const locale_tag = computed(() => (current_locale() === 'zh' ? 'zh-CN' : 'en-US'
 const now_time = () => new Date().toLocaleTimeString(locale_tag.value, { hour12: false })
 
 function push_line(kind, text) {
-  terminal_lines.value.push({ kind, text, time: now_time() })
+  terminal_line_sequence += 1
+  terminal_lines.value.push({ id: terminal_line_sequence, kind, text, time: now_time() })
   nextTick(() => {
     if (terminal_ref.value) {
       terminal_ref.value.scrollTop = terminal_ref.value.scrollHeight
@@ -241,8 +244,8 @@ function handle_command_keydown(event) {
               {{ t('servers.server_detail_terminal_empty') }}
             </div>
             <div
-              v-for="(line, index) in terminal_lines"
-              :key="index"
+              v-for="line in terminal_lines"
+              :key="line.id"
               class="terminal-line"
               :class="`terminal-line--${line.kind}`"
             >
