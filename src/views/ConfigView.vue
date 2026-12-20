@@ -75,10 +75,6 @@ const active_tab = computed({
     router.replace({ query })
   },
 })
-/** 长内容配置页保留满高内部滚动，其余标签页随页面自然增高，由外层滚动 */
-const LONG_SCROLL_TABS = new Set(['toml', 'env'])
-const is_long_scroll_tab = computed(() => LONG_SCROLL_TABS.has(active_tab.value))
-
 const active_toml_group = ref('')
 const last_env_group = ref('')
 const last_extension_id = ref('')
@@ -207,7 +203,7 @@ config_store.fetch_env().catch(() => {
 </script>
 
 <template>
-  <div class="page config-page" :class="{ 'config-page--fill': is_long_scroll_tab }">
+  <div class="page config-page">
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('config_view.page_title') }}</h1>
@@ -307,22 +303,11 @@ config_store.fetch_env().catch(() => {
   flex-direction: column;
 }
 
-.config-page--fill {
-  height: 100%;
-}
-
 .config-tabs,
 .config-tabs :deep(.ui-tabs-content[data-state='active']),
 .config-tabs :deep(.config-tab-panel) {
   display: flex;
   flex-direction: column;
-}
-
-.config-page--fill .config-tabs,
-.config-page--fill .config-tabs :deep(.ui-tabs-content[data-state='active']),
-.config-page--fill .config-tabs :deep(.config-tab-panel) {
-  flex: 1;
-  min-height: 0;
 }
 
 .config-tabs :deep(.ui-tabs-list) {
@@ -334,15 +319,6 @@ config_store.fetch_env().catch(() => {
 
 .config-tabs :deep(.ui-tabs-trigger) {
   flex: 0 0 auto;
-}
-
-.config-page--fill .config-tabs :deep(.config-scroll) {
-  padding-block: var(--space-2);
-  padding-inline-end: var(--space-1);
-  border-block: 1px solid var(--border);
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
 }
 
 @media (max-width: 600px) {

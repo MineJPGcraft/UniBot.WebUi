@@ -96,7 +96,7 @@ async function confirm_save() {
       </div>
     </div>
 
-    <div v-else class="messages-scroll config-scroll">
+    <div v-else class="messages-scroll">
       <MessageTree :tree="messages_tree" :draft="messages_draft" @update="handle_update" />
     </div>
   </div>

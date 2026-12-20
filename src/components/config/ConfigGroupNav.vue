@@ -64,9 +64,12 @@ function is_changed(item, changed_ids, changed_keys) {
 
 <style scoped>
 .group-nav {
+  position: sticky;
+  top: var(--space-4);
+  max-height: 28rem;
   padding: var(--space-2);
-  max-height: 100%;
-  overflow: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .group-item {
@@ -112,8 +115,12 @@ function is_changed(item, changed_ids, changed_keys) {
 
 @media (max-width: 900px) {
   .group-nav {
+    position: static;
     display: flex;
     gap: var(--space-1);
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
   .group-item {
