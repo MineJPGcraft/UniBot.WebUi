@@ -22,6 +22,7 @@ import Button from '@/components/ui/Button.vue'
 import Switch from '@/components/ui/Switch.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import Tooltip from '@/components/ui/Tooltip.vue'
 import ExtensionConfigDialog from '@/components/ExtensionConfigDialog.vue'
 
 const props = defineProps({
@@ -237,6 +238,21 @@ function is_enabled(extension) {
               :disabled="!auth_store.is_admin || toggling === extension.id"
               @update:model-value="(value) => toggle_extension(extension, value)"
             />
+            <Tooltip
+              v-if="extension.builtin"
+              :text="t('extensions.installed_builtin_help')"
+              open-on-click
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                icon-only
+                :aria-label="t('extensions.installed_builtin_help_label', { name: extension.name })"
+              >
+                <Icon icon="lucide:circle-help" width="15" aria-hidden="true" />
+              </Button>
+            </Tooltip>
           </div>
         </div>
       </article>
