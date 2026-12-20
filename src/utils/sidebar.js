@@ -2,7 +2,7 @@
  * 纯函数工具：侧边栏导航项定义与配置归一化
  *
  * 导航项 id 是持久化配置（localStorage）的稳定标识：
- * 顺序调整 / 隐藏只记录 id，新增页面时自动追加到末尾，删除页面时自动丢弃。
+ * 顺序调整 / 隐藏只记录 id，新增页面时自动补入默认位置，删除页面时自动丢弃。
  */
 
 /** 侧边栏主导航项（`settings` 固定在底部，不参与编辑） */
@@ -40,6 +40,14 @@ export const SIDEBAR_ITEMS = [
     path: '/config',
     label_key: 'layout.sidebar_nav_config',
     icon: 'lucide:settings-2',
+    admin_only: true,
+  },
+  {
+    id: 'commands',
+    path: '/commands',
+    label_key: 'layout.sidebar_nav_commands',
+    default_after: 'config',
+    icon: 'lucide:square-terminal',
     admin_only: true,
   },
   {
@@ -85,7 +93,7 @@ export function default_sidebar_config() {
 }
 
 /**
- * 归一化持久化配置：丢弃未知 id 与重复项，并把新增导航项追加到末尾。
+ * 归一化持久化配置：丢弃未知 id 与重复项，并补齐缺失的导航项。
  * 损坏或缺少字段的输入一律回落到默认值。
  */
 export function normalize_sidebar_config(raw) {
@@ -97,7 +105,10 @@ export function normalize_sidebar_config(raw) {
     }
   }
   for (const item of SIDEBAR_ITEMS) {
-    if (!order.includes(item.id)) order.push(item.id)
+    if (order.includes(item.id)) continue
+    const anchor_index = order.indexOf(item.default_after)
+    const insert_index = anchor_index < 0 ? order.length : anchor_index + 1
+    order.splice(insert_index, 0, item.id)
   }
 
   const hidden = []

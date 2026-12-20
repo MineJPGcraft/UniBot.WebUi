@@ -7,7 +7,7 @@ import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
 import Switch from '@/components/ui/Switch.vue'
 import MessageValueEditor from '@/components/config/MessageValueEditor.vue'
-import { ALL_SERVERS } from '@/components/config/use_custom_commands'
+import { ALL_SERVERS } from '@/components/commands/use_custom_commands'
 
 const PLACEHOLDERS = ['server', 'response']
 

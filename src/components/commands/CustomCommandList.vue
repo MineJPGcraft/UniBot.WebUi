@@ -1,7 +1,7 @@
 <script setup>
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
-import { ALL_SERVERS } from '@/components/config/use_custom_commands'
+import { ALL_SERVERS } from '@/components/commands/use_custom_commands'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
 

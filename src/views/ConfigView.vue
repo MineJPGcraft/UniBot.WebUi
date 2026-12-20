@@ -31,9 +31,6 @@ import ConfigExtensionsPanel from '@/components/config/ConfigExtensionsPanel.vue
 // 异步组件：CodeEditor 依赖整条 CodeMirror，仅源码编辑弹窗用到，
 // 改为惰性加载，配置页挂载时不再阻塞路由切换。
 const CodeEditor = defineAsyncComponent(() => import('@/components/ui/CodeEditor.vue'))
-const ConfigCustomCommandsPanel = defineAsyncComponent(
-  () => import('@/components/config/ConfigCustomCommandsPanel.vue'),
-)
 const ConfigGroupServersPanel = defineAsyncComponent(
   () => import('@/components/config/group_servers/ConfigGroupServersPanel.vue'),
 )
@@ -58,7 +55,6 @@ const { t } = useI18n()
 const tabs = computed(() => [
   { value: 'toml', label: 'Config.toml', icon: 'lucide:file-cog' },
   { value: 'group-servers', label: t('group_servers.title'), icon: 'lucide:network' },
-  { value: 'custom-commands', label: t('custom_commands.title'), icon: 'lucide:square-terminal' },
   { value: 'env', label: t('config_view.tab_env'), icon: 'lucide:terminal' },
   { value: 'extensions', label: t('config_view.tab_extensions'), icon: 'lucide:puzzle' },
   { value: 'messages', label: t('config_view.tab_messages'), icon: 'lucide:message-square' },
@@ -79,6 +75,10 @@ const active_tab = computed({
     router.replace({ query })
   },
 })
+/** 长内容配置页保留满高内部滚动，其余标签页随页面自然增高，由外层滚动 */
+const LONG_SCROLL_TABS = new Set(['toml', 'env'])
+const is_long_scroll_tab = computed(() => LONG_SCROLL_TABS.has(active_tab.value))
+
 const active_toml_group = ref('')
 const last_env_group = ref('')
 const last_extension_id = ref('')
@@ -207,7 +207,7 @@ config_store.fetch_env().catch(() => {
 </script>
 
 <template>
-  <div class="page config-page">
+  <div class="page config-page" :class="{ 'config-page--fill': is_long_scroll_tab }">
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('config_view.page_title') }}</h1>
@@ -223,10 +223,6 @@ config_store.fetch_env().catch(() => {
 
       <template #group-servers>
         <ConfigGroupServersPanel />
-      </template>
-
-      <template #custom-commands>
-        <ConfigCustomCommandsPanel />
       </template>
 
       <!-- 环境变量 -->
@@ -309,6 +305,9 @@ config_store.fetch_env().catch(() => {
 .config-page {
   display: flex;
   flex-direction: column;
+}
+
+.config-page--fill {
   height: 100%;
 }
 
@@ -317,6 +316,11 @@ config_store.fetch_env().catch(() => {
 .config-tabs :deep(.config-tab-panel) {
   display: flex;
   flex-direction: column;
+}
+
+.config-page--fill .config-tabs,
+.config-page--fill .config-tabs :deep(.ui-tabs-content[data-state='active']),
+.config-page--fill .config-tabs :deep(.config-tab-panel) {
   flex: 1;
   min-height: 0;
 }
@@ -332,7 +336,7 @@ config_store.fetch_env().catch(() => {
   flex: 0 0 auto;
 }
 
-.config-tabs :deep(.config-scroll) {
+.config-page--fill .config-tabs :deep(.config-scroll) {
   padding-block: var(--space-2);
   padding-inline-end: var(--space-1);
   border-block: 1px solid var(--border);

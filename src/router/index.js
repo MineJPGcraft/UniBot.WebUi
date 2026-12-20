@@ -47,6 +47,12 @@ const router = createRouter({
           meta: { title_key: 'nav.config', admin_only: true },
         },
         {
+          path: 'commands',
+          name: 'CommandsView',
+          component: () => import('@/views/CommandsView.vue'),
+          meta: { title_key: 'nav.commands', admin_only: true },
+        },
+        {
           path: 'logs',
           name: 'LogsView',
           component: () => import('@/views/LogsView.vue'),
@@ -145,6 +151,7 @@ function prefetch_routes() {
     'AdaptersView',
     'PluginsView',
     'ConfigView',
+    'CommandsView',
     'SettingsView',
   ]
   for (const name of names) {

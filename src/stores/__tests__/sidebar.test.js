@@ -35,6 +35,7 @@ describe('sidebar store 顺序与隐藏配置', () => {
   it('隐藏项从可见列表移除，重新显示后恢复原位置', () => {
     const store = useSidebarStore()
     store.move('logs', -1)
+    const original_index = store.config.order.indexOf('logs')
     store.set_visible('logs', false)
 
     expect(store.visible_items.map((item) => item.id)).not.toContain('logs')
@@ -42,18 +43,24 @@ describe('sidebar store 顺序与隐藏配置', () => {
 
     store.set_visible('logs', true)
     expect(store.visible_items.map((item) => item.id)).toContain('logs')
-    expect(store.config.order.indexOf('logs')).toBe(4)
+    expect(store.config.order.indexOf('logs')).toBe(original_index)
     expect(stored_config().hidden).toEqual([])
   })
 
-  it('apply_config 丢弃未知 id 并追加缺失的新导航项', () => {
+  it('apply_config 丢弃未知 id 并将指令补到配置下方', () => {
     const store = useSidebarStore()
     store.apply_config({
-      order: ['logs', 'unknown_page', 'dashboard', 'logs'],
+      order: ['logs', 'unknown_page', 'dashboard', 'logs', 'config', 'users'],
       hidden: ['unknown_page', 'players', 'players'],
     })
 
-    expect(store.config.order.slice(0, 2)).toEqual(['logs', 'dashboard'])
+    expect(store.config.order.slice(0, 5)).toEqual([
+      'logs',
+      'dashboard',
+      'config',
+      'commands',
+      'users',
+    ])
     expect(store.config.order).toHaveLength(SIDEBAR_ITEMS.length)
     expect(store.config.order).toContain('extensions')
     expect(store.config.hidden).toEqual(['players'])

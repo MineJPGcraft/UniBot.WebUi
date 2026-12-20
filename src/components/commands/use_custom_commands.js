@@ -4,7 +4,7 @@ import { use_toast } from '@/composables/use_toast'
 import { http } from '@/utils/http'
 
 export const ALL_SERVERS = '*'
-const ENDPOINT = '/api/config/custom-commands'
+const ENDPOINT = '/api/commands/custom'
 
 function clone_commands(commands) {
   return JSON.parse(JSON.stringify(commands ?? []))

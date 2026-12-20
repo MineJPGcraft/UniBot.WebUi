@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
-import ConfigCustomCommandsPanel from '@/components/config/ConfigCustomCommandsPanel.vue'
+import CustomCommandsPanel from '@/components/commands/CustomCommandsPanel.vue'
 import { http } from '@/utils/http'
 
 vi.mock('@/utils/http', () => ({ http: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }))
@@ -22,7 +22,7 @@ it('以指令列表和编辑卡片管理指令，插入占位符并保存配置'
     commands: [],
     server_ids: ['survival'],
   })
-  const wrapper = mount(ConfigCustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
   await flushPromises()
   expect(wrapper.text()).toContain('custom_commands.empty')
 
@@ -87,7 +87,7 @@ it('以指令列表和编辑卡片管理指令，插入占位符并保存配置'
   http.put.mockResolvedValue({ revision: 3, load_failed: false, commands })
   await find_button(wrapper, 'config_view.save_changes').trigger('click')
   await flushPromises()
-  expect(http.put).toHaveBeenCalledWith('/api/config/custom-commands', {
+  expect(http.put).toHaveBeenCalledWith('/api/commands/custom', {
     revision: 2,
     commands,
   })
@@ -119,7 +119,7 @@ it('可切换为向全部服务器发送指令', async () => {
     commands: initial,
     server_ids: ['survival'],
   })
-  const wrapper = mount(ConfigCustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
   await flushPromises()
   expect(wrapper.get('.command-item-server').text()).toBe('survival')
   const all_servers_switch = wrapper.findAll('[role=switch]')[2]
@@ -135,7 +135,7 @@ it('可切换为向全部服务器发送指令', async () => {
   http.put.mockResolvedValue({ revision: 3, load_failed: false, commands })
   await find_button(wrapper, 'config_view.save_changes').trigger('click')
   await flushPromises()
-  expect(http.put).toHaveBeenCalledWith('/api/config/custom-commands', {
+  expect(http.put).toHaveBeenCalledWith('/api/commands/custom', {
     revision: 2,
     commands,
   })
@@ -149,7 +149,7 @@ it('校验失败时显示字段错误信息', async () => {
     commands: [],
     server_ids: ['survival'],
   })
-  const wrapper = mount(ConfigCustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
   await flushPromises()
   await find_button(wrapper, 'custom_commands.add').trigger('click')
   await wrapper.get('input[id$="-name"]').setValue('online')

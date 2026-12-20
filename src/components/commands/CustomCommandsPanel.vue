@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 配置中心：自定义指令面板。
+ * 自定义指令编辑面板。
  *
  * 左侧为指令列表、右侧为选中指令的编辑卡片；标签页顶部提供
  * 改动计数、撤销与保存。
@@ -12,9 +12,9 @@ import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import ConfigTabActions from '@/components/config/ConfigTabActions.vue'
-import CustomCommandFields from '@/components/config/CustomCommandFields.vue'
-import CustomCommandList from '@/components/config/CustomCommandList.vue'
-import { use_custom_commands } from '@/components/config/use_custom_commands'
+import CustomCommandFields from '@/components/commands/CustomCommandFields.vue'
+import CustomCommandList from '@/components/commands/CustomCommandList.vue'
+import { use_custom_commands } from '@/components/commands/use_custom_commands'
 import { use_list_keys } from '@/composables/use_list_keys'
 
 const { t } = useI18n()
@@ -59,7 +59,7 @@ onMounted(load_commands)
 </script>
 
 <template>
-  <section class="config-tab-panel custom-commands-panel">
+  <section class="custom-commands-panel">
     <ConfigTabActions
       :change-count="changed_count"
       :saving="saving"
@@ -83,7 +83,7 @@ onMounted(load_commands)
       <span>{{ error_message }}</span>
     </p>
 
-    <div class="commands-content config-scroll">
+    <div class="commands-content">
       <div v-if="loading" class="card">
         <div class="loading-block" role="status">
           <Spinner :size="18" />
