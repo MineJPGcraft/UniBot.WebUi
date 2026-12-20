@@ -40,7 +40,7 @@ describe('Sidebar 导航配置', () => {
     sidebar_store.apply_config({ order: ['logs', 'dashboard'], hidden: [] })
     await nextTick()
 
-    expect(nav_paths(wrapper).slice(0, 4)).toEqual(['/logs', '/', '/servers', '/statistics'])
+    expect(nav_paths(wrapper).slice(0, 4)).toEqual(['/logs', '/', '/servers', '/players'])
   })
 
   it('隐藏项不出现在侧边栏中', async () => {

@@ -5,7 +5,12 @@
  * 顺序调整 / 隐藏只记录 id，新增页面时自动补入默认位置，删除页面时自动丢弃。
  */
 
-/** 侧边栏主导航项（`settings` 固定在底部，不参与编辑） */
+/**
+ * 侧边栏主导航项（`settings` 固定在底部，不参与编辑）
+ *
+ * 默认顺序按使用频率排列：日常高频操作（监控 / 服务器 / 玩家 / 统计 / 日志）
+ * → 扩展与插件 → 低频管理项（配置 / 指令 / 适配器 / 用户）。
+ */
 export const SIDEBAR_ITEMS = [
   {
     id: 'dashboard',
@@ -22,6 +27,13 @@ export const SIDEBAR_ITEMS = [
     admin_only: false,
   },
   {
+    id: 'players',
+    path: '/players',
+    label_key: 'layout.sidebar_nav_players',
+    icon: 'lucide:users',
+    admin_only: false,
+  },
+  {
     id: 'statistics',
     path: '/statistics',
     label_key: 'layout.sidebar_nav_statistics',
@@ -29,10 +41,24 @@ export const SIDEBAR_ITEMS = [
     admin_only: false,
   },
   {
-    id: 'players',
-    path: '/players',
-    label_key: 'layout.sidebar_nav_players',
-    icon: 'lucide:users',
+    id: 'logs',
+    path: '/logs',
+    label_key: 'layout.sidebar_nav_logs',
+    icon: 'lucide:scroll-text',
+    admin_only: false,
+  },
+  {
+    id: 'extensions',
+    path: '/extensions',
+    label_key: 'layout.sidebar_nav_extensions',
+    icon: 'lucide:package',
+    admin_only: false,
+  },
+  {
+    id: 'plugins',
+    path: '/plugins',
+    label_key: 'layout.sidebar_nav_plugins',
+    icon: 'lucide:puzzle',
     admin_only: false,
   },
   {
@@ -49,27 +75,6 @@ export const SIDEBAR_ITEMS = [
     default_after: 'config',
     icon: 'lucide:square-terminal',
     admin_only: true,
-  },
-  {
-    id: 'logs',
-    path: '/logs',
-    label_key: 'layout.sidebar_nav_logs',
-    icon: 'lucide:scroll-text',
-    admin_only: false,
-  },
-  {
-    id: 'plugins',
-    path: '/plugins',
-    label_key: 'layout.sidebar_nav_plugins',
-    icon: 'lucide:puzzle',
-    admin_only: false,
-  },
-  {
-    id: 'extensions',
-    path: '/extensions',
-    label_key: 'layout.sidebar_nav_extensions',
-    icon: 'lucide:package',
-    admin_only: false,
   },
   {
     id: 'adapters',

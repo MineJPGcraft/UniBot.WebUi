@@ -144,14 +144,14 @@ function prefetch_routes() {
   const names = [
     'DashboardView',
     'ServersView',
-    'StatisticsView',
     'PlayersView',
+    'StatisticsView',
     'LogsView',
     'ExtensionsView',
-    'AdaptersView',
     'PluginsView',
     'ConfigView',
     'CommandsView',
+    'AdaptersView',
     'SettingsView',
   ]
   for (const name of names) {

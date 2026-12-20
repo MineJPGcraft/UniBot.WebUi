@@ -21,12 +21,12 @@ describe('sidebar store 顺序与隐藏配置', () => {
 
   it('上移 / 下移会交换顺序并持久化，越界保持原样', () => {
     const store = useSidebarStore()
-    store.move('statistics', -1)
-    expect(store.config.order.slice(0, 3)).toEqual(['dashboard', 'statistics', 'servers'])
-    expect(stored_config().order.slice(0, 3)).toEqual(['dashboard', 'statistics', 'servers'])
+    store.move('servers', -1)
+    expect(store.config.order.slice(0, 2)).toEqual(['servers', 'dashboard'])
+    expect(stored_config().order.slice(0, 2)).toEqual(['servers', 'dashboard'])
 
-    store.move('dashboard', -1)
-    expect(store.config.order[0]).toBe('dashboard')
+    store.move('servers', -1)
+    expect(store.config.order[0]).toBe('servers')
 
     store.move('users', 1)
     expect(store.config.order.at(-1)).toBe('users')
