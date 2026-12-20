@@ -71,7 +71,7 @@
     "toast_load_messages_failed": "加载消息文本失败",
     "toast_load_extensions_failed": "加载扩展配置失败",
     "toast_messages_saved": "消息文本已保存并生效",
-    "restart_webui_image_ai": "WebUI / 图片渲染 / AI 的启停需要重启机器人生效，是否立即重启？",
+    "restart_image_ai": "图片渲染 / AI 的启停需要重启机器人生效，是否立即重启？",
     "restart_image_deps": "图片模式依赖扩展已下载，需要重启机器人生效，是否立即重启？",
     "restart_env_changed": ".env 与框架相关配置的改动需要重启机器人生效，是否立即重启？"
   },
@@ -147,7 +147,7 @@
     "toast_load_messages_failed": "Failed to load message texts",
     "toast_load_extensions_failed": "Failed to load extension settings",
     "toast_messages_saved": "Message texts saved and applied",
-    "restart_webui_image_ai": "WebUI / image rendering / AI toggles require a bot restart. Restart now?",
+    "restart_image_ai": "Image rendering / AI toggles require a bot restart. Restart now?",
     "restart_image_deps": "Image mode extension dependencies have been downloaded; a restart is required. Restart now?",
     "restart_env_changed": "Changes to .env and framework-related settings require a bot restart. Restart now?"
   }

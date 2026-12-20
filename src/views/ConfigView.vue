@@ -2,7 +2,7 @@
 /**
  * 配置中心页面骨架。
  *
- * 四个页签各自封装为 `components/config/Config*Panel.vue`：
+ * 各页签封装为 `components/config/Config*Panel.vue`：
  * - `ConfigTomlPanel`：Config.toml 分组表单 + 门控 + diff + 图片依赖引导；
  * - `ConfigEnvPanel`：.env 分组表单 + diff（改动需重启）；
  * - `ConfigMessagesPanel`：消息文本覆盖层；
@@ -11,7 +11,7 @@
  * 本文件只负责：页签切换、URL query 同步（tab / group / key / extension）、
  * 首屏数据加载，以及 Config.toml / .env 的源码编辑弹窗。
  */
-import { defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
@@ -31,6 +31,12 @@ import ConfigExtensionsPanel from '@/components/config/ConfigExtensionsPanel.vue
 // 异步组件：CodeEditor 依赖整条 CodeMirror，仅源码编辑弹窗用到，
 // 改为惰性加载，配置页挂载时不再阻塞路由切换。
 const CodeEditor = defineAsyncComponent(() => import('@/components/ui/CodeEditor.vue'))
+const ConfigCustomCommandsPanel = defineAsyncComponent(
+  () => import('@/components/config/ConfigCustomCommandsPanel.vue'),
+)
+const ConfigGroupServersPanel = defineAsyncComponent(
+  () => import('@/components/config/group_servers/ConfigGroupServersPanel.vue'),
+)
 
 const config_store = useConfigStore()
 const toast = use_toast()
@@ -49,20 +55,53 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 
-const active_tab = ref(
-  ['toml', 'env', 'messages', 'extensions'].includes(route.query.tab) ? route.query.tab : 'toml',
-)
-/** 当前环境变量分组（与 URL query.group 双向同步） */
-const active_env_group = ref('')
-/** 当前扩展配置 id（与 URL query.extension 双向同步） */
-const active_extension_id = ref('')
-
-const tabs = [
+const tabs = computed(() => [
   { value: 'toml', label: 'Config.toml', icon: 'lucide:file-cog' },
+  { value: 'group-servers', label: t('group_servers.title'), icon: 'lucide:network' },
+  { value: 'custom-commands', label: t('custom_commands.title'), icon: 'lucide:square-terminal' },
   { value: 'env', label: t('config_view.tab_env'), icon: 'lucide:terminal' },
   { value: 'extensions', label: t('config_view.tab_extensions'), icon: 'lucide:puzzle' },
   { value: 'messages', label: t('config_view.tab_messages'), icon: 'lucide:message-square' },
-]
+])
+const active_tab = computed({
+  get: () => {
+    const tab = route.query.tab
+    return typeof tab === 'string' && tabs.value.some((item) => item.value === tab) ? tab : 'toml'
+  },
+  set: (tab) => {
+    /** @type {import('vue-router').LocationQueryRaw} */
+    const query = { ...route.query, tab }
+    delete query.group
+    delete query.key
+    delete query.extension
+    if (tab === 'env' && last_env_group.value) query.group = last_env_group.value
+    if (tab === 'extensions' && last_extension_id.value) query.extension = last_extension_id.value
+    router.replace({ query })
+  },
+})
+const active_toml_group = ref('')
+const last_env_group = ref('')
+const last_extension_id = ref('')
+const active_env_group = computed({
+  get: resolve_env_group,
+  set: (group) => {
+    last_env_group.value = group
+    if (active_tab.value !== 'env' || group === route.query.group) return
+    /** @type {import('vue-router').LocationQueryRaw} */
+    const query = { ...route.query, group }
+    delete query.key
+    router.replace({ query })
+  },
+})
+const active_extension_id = computed({
+  get: () => (typeof route.query.extension === 'string' ? route.query.extension : ''),
+  set: (extension) => {
+    last_extension_id.value = extension
+    if (active_tab.value === 'extensions' && extension !== route.query.extension) {
+      router.replace({ query: { ...route.query, extension } })
+    }
+  },
+})
 
 // ---------- 源码编辑弹窗（Config.toml / .env 共用） ----------
 
@@ -132,25 +171,20 @@ async function confirm_raw_save() {
 
 // ---------- URL query 同步 ----------
 
-function sync_query(patch) {
-  const query = { ...route.query, ...patch }
-  // 非当前 tab 的 group / extension 信息不保留
-  if (patch.tab && patch.tab !== 'env') delete query.group
-  if (patch.tab && patch.tab !== 'extensions') delete query.extension
-  router.replace({ query })
-}
-
-watch(active_tab, (value) => {
-  sync_query({ tab: value })
-})
-
-watch(active_env_group, (value) => {
-  if (active_tab.value === 'env' && value) sync_query({ group: value })
-})
-
-watch(active_extension_id, (value) => {
-  if (active_tab.value === 'extensions' && value) sync_query({ extension: value })
-})
+watch(
+  active_env_group,
+  (group) => {
+    if (group) last_env_group.value = group
+  },
+  { immediate: true },
+)
+watch(
+  active_extension_id,
+  (id) => {
+    if (id) last_extension_id.value = id
+  },
+  { immediate: true },
+)
 
 // ---------- 首屏加载 ----------
 
@@ -164,25 +198,16 @@ function resolve_env_group() {
   return matched ? matched.id : ''
 }
 
-async function load() {
-  try {
-    await config_store.fetch_all()
-  } catch (error) {
-    toast.error(error.message || t('config_view.toast_fetch_failed'))
-  }
-  try {
-    await config_store.fetch_env()
-    active_env_group.value = resolve_env_group()
-  } catch {
-    // 环境变量加载失败不阻塞页面
-  }
-}
-
-load()
+config_store.fetch_all().catch((error) => {
+  toast.error(error.message || t('config_view.toast_fetch_failed'))
+})
+config_store.fetch_env().catch(() => {
+  // 环境变量加载失败不阻塞页面
+})
 </script>
 
 <template>
-  <div class="page">
+  <div class="page config-page">
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('config_view.page_title') }}</h1>
@@ -190,10 +215,18 @@ load()
       </div>
     </div>
 
-    <Tabs v-model="active_tab" :tabs="tabs">
+    <Tabs v-model="active_tab" :tabs="tabs" class="config-tabs">
       <!-- Config.toml 配置 -->
       <template #toml>
-        <ConfigTomlPanel @edit-source="open_raw_editor('toml')" />
+        <ConfigTomlPanel v-model="active_toml_group" @edit-source="open_raw_editor('toml')" />
+      </template>
+
+      <template #group-servers>
+        <ConfigGroupServersPanel />
+      </template>
+
+      <template #custom-commands>
+        <ConfigCustomCommandsPanel />
       </template>
 
       <!-- 环境变量 -->
@@ -273,6 +306,51 @@ load()
 </template>
 
 <style scoped>
+.config-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.config-tabs,
+.config-tabs :deep(.ui-tabs-content[data-state='active']),
+.config-tabs :deep(.config-tab-panel) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.config-tabs :deep(.ui-tabs-list) {
+  flex: 0 0 auto;
+  align-self: start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.config-tabs :deep(.ui-tabs-trigger) {
+  flex: 0 0 auto;
+}
+
+.config-tabs :deep(.config-scroll) {
+  padding-block: var(--space-2);
+  padding-inline-end: var(--space-1);
+  border-block: 1px solid var(--border);
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@media (max-width: 600px) {
+  .config-page {
+    padding: var(--space-3);
+  }
+
+  .config-page .page-header {
+    margin-bottom: var(--space-3);
+  }
+}
+
 /* 源码编辑弹窗 */
 .raw-loading {
   display: flex;

@@ -20,18 +20,26 @@
 
 ## 📦 构建产物
 
-本仓库为**前端源码**。发布时通过 `vite build` 构建出静态资源（`index.html` + `assets/`），打包为 `WebUi.zip` 发布到 `MineJPGcraft/UniBot.WebUi` 的 GitHub Releases。
+本仓库是独立的 **WebUI 前端仓库**（`MineJPGcraft/UniBot.WebUi`），由 UniBot 主仓库通过
+Git 子模块引用（路径 `WebUi/`）。发布时通过 `vite build` 构建出静态资源
+（`index.html` + `assets/`），由 UniBot 的 `release.yml` 打包进 `UniBot.zip`。
 
-UniBot 后端在首次启动（且 `[webui] enabled = true`）时会自动下载与自身版本匹配的 `WebUi.zip` 并挂载到 `/webui` 路径，**因此一般用户无需手动构建本仓库**。
+产物有两种布局，后端 `webui_manager` 会自动识别（WebUI 为内置功能，无需开关）：
 
 ```txt
-[vite build]  ──►  dist/           # 构建产物
-                     ├── index.html
-                     └── assets/   # JS / CSS 静态资源
-        │  打包为 WebUi.zip
+[bun run build]  ──►  WebUi/dist/           # 本地构建布局（不入库）
+                          ├── index.html
+                          └── assets/       # JS / CSS 静态资源
+        │
+        │  UniBot 发布时把 dist/ 的内容直放 WebUi/ 下
         ▼
-MineJPGcraft/UniBot.WebUi/releases  ──►  UniBot 启动时自动下载并挂载
+发布包布局：WebUi/index.html + WebUi/assets/   # 不套一层 dist/
+        │
+        ▼
+UniBot 启动时托管  ──►  访问 /webui
 ```
+
+> 一般用户无需手动构建：发布包已内置产物。
 
 ## 📁 项目结构
 
@@ -73,10 +81,22 @@ WebUi/
 bun install
 
 # 启动开发服务器（热更新）
-bun dev
+bun run dev
 ```
 
-`vite.config.js` 已将 `/webui/api` 代理到 `http://localhost:8000`，因此开发时可让后端在 `8000` 端口运行，前后端联调无需额外配置。
+开发时用 **dev 模式**启动后端，避免后端托管本地产物、干扰热更新：
+
+```bash
+# 在 UniBot/ 目录
+UNIBOT_DEV=1 uv run Watchdog.py
+```
+
+dev 模式下后端只挂载 `/webui/api`，**不托管**前端产物，也不注册前端页面路由
+（访问后端端口的前端页面只会 404），启动日志会提示当前处于 dev 模式。
+界面请访问 Vite dev server：`http://localhost:5173/webui/`。
+
+`vite.config.js` 已将 `/webui/api` 代理到 `http://localhost:8000`，因此开发时可让后端在
+`8000` 端口运行，前后端联调无需额外配置。
 
 > ⚠️ 注意：`/webui/ws` 不做代理，开发环境下 WebSocket 由前端直连后端（避免 Bun 下 http-proxy 兼容问题）。
 
@@ -86,7 +106,8 @@ bun dev
 bun run build
 ```
 
-产物输出到 `dist/`。将 `dist/` 内容打包为 `WebUi.zip` 并发布到 GitHub Releases（Tag 需与 `pyproject.toml` 中 `[tool.unibot] webui_version` 一致）。
+产物输出到 `dist/`，由 UniBot 后端直接托管（本地构建布局）；发布时 UniBot 的
+`release.yml` 会把 `dist/` 的内容直放 `WebUi/` 后再打包进 `UniBot.zip`。
 
 ## 🧪 接口约定
 
@@ -95,7 +116,7 @@ bun run build
 - 所有请求 `credentials: 'include'`。
 - 响应统一格式：`{ "code": 0, "data": ..., "message": "ok" }`，`code !== 0` 时抛出 `ApiError`。
 
-详细 API 文档见仓库根目录 [`webui.md`](../webui.md)。
+详细 API 文档见 UniBot 的 [`webui.md`](https://github.com/MineJPGcraft/UniBot/blob/main/Docs/docs/guide/webui.md)。
 
 ## 🧰 技术栈
 
@@ -109,4 +130,4 @@ bun run build
 
 ## 📄 License
 
-本项目随 UniBot 采用 [GPL-3.0](../UniBot/LICENSE) 许可证。修改后需开源并注明出处，禁止商用。
+本项目随 UniBot 采用 [GPL-3.0](LICENSE) 许可证。修改后需开源并注明出处，禁止商用。
