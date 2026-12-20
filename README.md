@@ -20,8 +20,8 @@
 
 ## 📦 构建产物
 
-本仓库是独立的 **WebUI 前端仓库**（`MineJPGcraft/UniBot.WebUi`），由 UniBot 主仓库通过
-Git 子模块引用（路径 `WebUi/`）。发布时通过 `vite build` 构建出静态资源
+本仓库是独立的 **WebUI 前端仓库**，由 UniBot 主仓库通过 Git 子模块引用。发布时通过
+`vite build` 构建出静态资源
 （`index.html` + `assets/`），由 UniBot 的 `release.yml` 打包进 `UniBot.zip`。
 
 产物有两种布局，后端 `webui_manager` 会自动识别（WebUI 为内置功能，无需开关）：
