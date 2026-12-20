@@ -64,11 +64,13 @@ export function role_label(role) {
 /** 日志级别 → 显示色类名 */
 export function level_class(level) {
   const map = {
+    CRITICAL: 'text-danger',
     ERROR: 'text-danger',
     WARNING: 'text-warning',
     SUCCESS: 'text-success',
     INFO: 'text-accent',
     DEBUG: 'text-muted',
+    TRACE: 'text-muted',
   }
   return map[level] || 'text-muted'
 }

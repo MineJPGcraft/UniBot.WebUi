@@ -17,8 +17,14 @@ const MAX_LIVE_LOGS = 500
 /** 首页展示的最近日志条数（倒序缓存，避免每次推送重建数组） */
 const MAX_RECENT_LOGS = 80
 
-function parse_line(raw) {
-  const match = raw.text.match(LOG_LINE_PATTERN)
+/** 去掉行尾换行：后端按行读取会保留 `\n` / `\r\n`，不剥离会导致 `$` 锚点匹配失败 */
+function strip_line_ending(text) {
+  return text.replace(/\r?\n$/, '')
+}
+
+export function parse_line(raw) {
+  const text = strip_line_ending(raw.text)
+  const match = text.match(LOG_LINE_PATTERN)
   if (match) {
     return {
       line: raw.line,
@@ -29,7 +35,7 @@ function parse_line(raw) {
       message: match.groups.message,
     }
   }
-  return { line: raw.line, time: '', level: '', module: '', message: raw.text }
+  return { line: raw.line, time: '', level: '', module: '', message: text }
 }
 
 export const useLogStore = defineStore('log', () => {

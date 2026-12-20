@@ -41,11 +41,13 @@ const live_container = ref(null)
 
 const level_options = computed(() => [
   { value: 'all', label: t('logs.level_all') },
+  { value: 'TRACE', label: 'TRACE' },
   { value: 'DEBUG', label: 'DEBUG' },
   { value: 'INFO', label: 'INFO' },
   { value: 'SUCCESS', label: 'SUCCESS' },
   { value: 'WARNING', label: 'WARNING' },
   { value: 'ERROR', label: 'ERROR' },
+  { value: 'CRITICAL', label: 'CRITICAL' },
 ])
 
 const live_level_filter = ref('all')
