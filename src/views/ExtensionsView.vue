@@ -10,9 +10,10 @@
  * 头部动作（热重载、Studio 启动 / 停止 / 日志）分别由页面与 `StudioActions` 承担；
  * 由于页签切换会卸载非活动面板，重载 / 安装 / 卸载后的列表刷新统一在 store 层调用。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useExtensionStore } from '@/stores/extension'
 import { useConfigStore } from '@/stores/config'
 import { useAuthStore } from '@/stores/auth'
@@ -26,6 +27,7 @@ import RenderSettingsPanel from '@/components/extensions/RenderSettingsPanel.vue
 import StudioActions from '@/components/extensions/StudioActions.vue'
 
 const { t } = useI18n()
+const route = useRoute()
 const extension_store = useExtensionStore()
 const config_store = useConfigStore()
 const auth_store = useAuthStore()
@@ -33,6 +35,12 @@ const toast = use_toast()
 const { submit_task } = use_task_submit()
 
 const active_tab = ref('installed')
+const target_extension_id = computed(() => {
+  return typeof route.query.extension === 'string' ? route.query.extension : ''
+})
+watch(target_extension_id, (id) => {
+  if (id) active_tab.value = 'installed'
+})
 /** 重新加载扩展操作中的标志 */
 const reloading = ref(false)
 
@@ -100,7 +108,10 @@ async function refresh_after_change() {
 
     <Tabs v-model="active_tab" :tabs="tabs">
       <template #installed>
-        <InstalledExtensionsPanel @changed="refresh_after_change" />
+        <InstalledExtensionsPanel
+          :target-extension-id="target_extension_id"
+          @changed="refresh_after_change"
+        />
       </template>
 
       <template #market>

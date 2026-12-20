@@ -6,7 +6,7 @@
  * 扩展配置弹窗也由此面板持有（配置入口在卡片上），`ExtensionConfigDialog` 所需的
  * 详情与配置值从 extension store 读取。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, watchPostEffect } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
@@ -24,6 +24,9 @@ import Spinner from '@/components/ui/Spinner.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ExtensionConfigDialog from '@/components/ExtensionConfigDialog.vue'
 
+const props = defineProps({
+  targetExtensionId: { type: String, default: '' },
+})
 const emit = defineEmits(['changed'])
 
 const { t } = useI18n()
@@ -50,6 +53,18 @@ const config_open = ref(false)
 const active_extension = ref(null)
 /** 当前配置弹窗所示扩展 id：列表刷新（如语言切换）后据此同步名称 / 描述 */
 const active_extension_id = ref('')
+
+const highlighted_extension_id = computed(() => {
+  if (!props.targetExtensionId || loading.value) return ''
+  const target = installed_list.value.find((extension) => extension.id === props.targetExtensionId)
+  return target?.id ?? ''
+})
+watchPostEffect(() => {
+  if (!highlighted_extension_id.value) return
+  const heading = document.getElementById(`extension-title-${highlighted_extension_id.value}`)
+  heading?.focus()
+  heading?.scrollIntoView({ block: 'center', inline: 'nearest' })
+})
 
 // 语言切换后 installed_list 会重新下发（名称 / 描述按新语言），同步弹窗内的展示信息
 watch(
@@ -152,11 +167,21 @@ function is_enabled(extension) {
       :description="t('extensions.installed_empty_description')"
     />
     <div v-else class="extension-grid">
-      <article v-for="extension in installed_list" :key="extension.id" class="extension-card card">
+      <article
+        v-for="extension in installed_list"
+        :key="extension.id"
+        class="extension-card card"
+        :class="{ 'extension-card--target': extension.id === targetExtensionId }"
+      >
         <div class="extension-head">
           <div class="extension-icon"><Icon icon="lucide:package" width="18" /></div>
           <div class="extension-title">
-            <h3>{{ extension.name }}</h3>
+            <h3
+              :id="`extension-title-${extension.id}`"
+              :tabindex="extension.id === targetExtensionId ? -1 : undefined"
+            >
+              {{ extension.name }}
+            </h3>
             <span class="extension-id mono">{{ extension.id }}</span>
           </div>
           <div class="extension-badges">
@@ -241,6 +266,10 @@ function is_enabled(extension) {
   flex-direction: column;
   padding: var(--space-5);
   gap: var(--space-3);
+}
+
+.extension-card--target {
+  border-color: var(--accent);
 }
 
 .extension-head {

@@ -19,6 +19,8 @@ const props = defineProps({
   placeholderHint: { type: String, default: '' },
   /** 编辑区 DOM id（供外部 label 关联） */
   editorId: { type: String, default: '' },
+  describedBy: { type: String, default: '' },
+  required: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   /** 是否跟随消息编辑器的全局「原文 / 占位符」视图模式 */
   followRawMode: { type: Boolean, default: true },
@@ -496,6 +498,9 @@ function tag_label(name) {
       :class="{ 'value-surface--raw': raw_mode, 'value-surface--disabled': disabled }"
       :contenteditable="disabled ? 'false' : 'true'"
       :aria-disabled="disabled ? 'true' : undefined"
+      :aria-describedby="describedBy || undefined"
+      :role="required ? 'textbox' : undefined"
+      :aria-required="required || undefined"
       spellcheck="false"
       @input="on_input"
       @keydown="handle_keydown"

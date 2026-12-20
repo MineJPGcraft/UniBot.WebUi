@@ -1,15 +1,18 @@
 <script setup>
+/**
+ * 自定义指令编辑卡片：头部展示名称、服务器与启停状态，主体依次为
+ * 触发设置、聊天参数与 Minecraft 动作 / 回复模板。
+ */
 import { computed, useId } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
 import Input from '@/components/ui/Input.vue'
-import Switch from '@/components/ui/Switch.vue'
-import MessageValueEditor from '@/components/config/MessageValueEditor.vue'
-import { ALL_SERVERS } from '@/components/commands/use_custom_commands'
-
-const PLACEHOLDERS = ['server', 'response']
+import CommandSwitchRow from '@/components/commands/CommandSwitchRow.vue'
+import CustomCommandAction from '@/components/commands/CustomCommandAction.vue'
+import CustomCommandParameters from '@/components/commands/CustomCommandParameters.vue'
+import { ALL_SERVERS, command_parameter_names } from '@/components/commands/use_custom_commands'
 
 const command = defineModel({ type: Object, required: true })
 defineProps({
@@ -21,15 +24,12 @@ const emit = defineEmits(['remove'])
 const { t } = useI18n()
 const field_id = useId()
 
-const is_all_servers = computed({
-  get: () => command.value.action.server === ALL_SERVERS,
-  set: (enabled) => {
-    if (enabled) {
-      command.value.action.server = ALL_SERVERS
-    } else if (command.value.action.server === ALL_SERVERS) {
-      command.value.action.server = ''
-    }
-  },
+const parameter_names = computed(() => command_parameter_names(command.value.parameters))
+
+const server_label = computed(() => {
+  const server = command.value.action.server
+  if (server === ALL_SERVERS) return t('custom_commands.all_servers')
+  return server || t('custom_commands.missing_server')
 })
 
 const remove_label = computed(() =>
@@ -37,11 +37,6 @@ const remove_label = computed(() =>
     name: command.value.name || t('custom_commands.new_command'),
   }),
 )
-
-const server_label = computed(() => {
-  if (is_all_servers.value) return t('custom_commands.all_servers')
-  return command.value.action.server || t('custom_commands.missing_server')
-})
 </script>
 
 <template>
@@ -77,12 +72,15 @@ const server_label = computed(() => {
         <div class="form-row">
           <label class="form-label" :for="field_id + '-name'">
             {{ t('custom_commands.name') }}
+            <span class="required-mark text-danger" aria-hidden="true">*</span>
           </label>
           <Input
             :id="field_id + '-name'"
             v-model="command.name"
             placeholder="online"
             pattern="[a-z0-9_]{1,40}"
+            maxlength="40"
+            spellcheck="false"
             :title="t('custom_commands.name_hint')"
             :disabled="disabled"
             :aria-describedby="field_id + '-name-hint'"
@@ -107,116 +105,36 @@ const server_label = computed(() => {
             {{ t('custom_commands.command_description_hint') }}
           </p>
         </div>
-        <div class="switch-grid">
-          <div class="switch-row">
-            <Switch
-              :id="field_id + '-enabled'"
-              v-model="command.enabled"
-              :disabled="disabled"
-              :aria-describedby="field_id + '-enabled-hint'"
-            />
-            <div class="switch-text">
-              <label class="form-label switch-label" :for="field_id + '-enabled'">
-                {{ t('custom_commands.enabled') }}
-              </label>
-              <p :id="field_id + '-enabled-hint'" class="form-hint">
-                {{ t('custom_commands.enabled_hint') }}
-              </p>
-            </div>
-          </div>
-          <div class="switch-row">
-            <Switch
-              :id="field_id + '-admin'"
-              v-model="command.admin_only"
-              :disabled="disabled"
-              :aria-describedby="field_id + '-admin-hint'"
-            />
-            <div class="switch-text">
-              <label class="form-label switch-label" :for="field_id + '-admin'">
-                {{ t('custom_commands.admin_only') }}
-              </label>
-              <p :id="field_id + '-admin-hint'" class="form-hint">
-                {{ t('custom_commands.admin_only_hint') }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <hr class="section-divider" />
-
-      <div class="command-section">
-        <h3 class="section-title">{{ t('custom_commands.action_section') }}</h3>
-        <div class="switch-row">
-          <Switch
-            :id="field_id + '-all-servers'"
-            v-model="is_all_servers"
+        <div class="setting-list">
+          <CommandSwitchRow
+            :id="field_id + '-admin'"
+            v-model="command.admin_only"
+            :label="t('custom_commands.admin_only')"
+            :hint="t('custom_commands.admin_only_hint')"
             :disabled="disabled"
-            :aria-describedby="field_id + '-all-servers-hint'"
           />
-          <div class="switch-text">
-            <label class="form-label switch-label" :for="field_id + '-all-servers'">
-              {{ t('custom_commands.all_servers') }}
-            </label>
-            <p :id="field_id + '-all-servers-hint'" class="form-hint">
-              {{ t('custom_commands.all_servers_hint') }}
-            </p>
-          </div>
-        </div>
-        <div class="field-grid" :class="{ 'field-grid--single': is_all_servers }">
-          <div v-if="!is_all_servers" class="form-row">
-            <label class="form-label" :for="field_id + '-server'">
-              {{ t('custom_commands.server') }}
-            </label>
-            <Input
-              :id="field_id + '-server'"
-              v-model="command.action.server"
-              :list="serverOptions"
-              placeholder="survival"
-              :disabled="disabled"
-              :aria-describedby="field_id + '-server-hint'"
-              required
-            />
-            <p :id="field_id + '-server-hint'" class="form-hint">
-              {{ t('custom_commands.server_hint') }}
-            </p>
-          </div>
-          <div class="form-row">
-            <label class="form-label" :for="field_id + '-command'">
-              {{ t('custom_commands.command') }}
-            </label>
-            <Input
-              :id="field_id + '-command'"
-              v-model="command.action.command"
-              class="mono-input"
-              placeholder="list"
-              :disabled="disabled"
-              :aria-describedby="field_id + '-command-hint'"
-              required
-            />
-            <p :id="field_id + '-command-hint'" class="form-hint">
-              {{ t('custom_commands.command_hint') }}
-            </p>
-          </div>
+          <CommandSwitchRow
+            :id="field_id + '-binding'"
+            v-model="command.require_binding"
+            :label="t('custom_commands.require_binding')"
+            :hint="t('custom_commands.require_binding_hint')"
+            :disabled="disabled"
+          />
         </div>
       </div>
 
       <hr class="section-divider" />
 
-      <div class="command-section">
-        <label class="form-label" :for="field_id + '-reply'">
-          {{ t('custom_commands.reply') }}
-        </label>
-        <MessageValueEditor
-          v-model="command.action.reply"
-          class="reply-editor"
-          :editor-id="field_id + '-reply'"
-          :placeholders="PLACEHOLDERS"
-          :placeholder-hint="t('custom_commands.reply_hint')"
-          :disabled="disabled"
-          :follow-raw-mode="false"
-        />
-      </div>
+      <CustomCommandParameters v-model="command.parameters" :disabled="disabled" />
+
+      <hr class="section-divider" />
+
+      <CustomCommandAction
+        :command="command"
+        :server-options="serverOptions"
+        :parameter-names="parameter_names"
+        :disabled="disabled"
+      />
     </div>
   </section>
 </template>
@@ -281,53 +199,9 @@ const server_label = computed(() => {
   border-top: 1px solid var(--border);
 }
 
-.switch-grid,
-.field-grid {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.switch-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3);
+.setting-list {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-sunken);
-}
-
-.switch-row :deep(.ui-switch) {
-  margin-top: 2px;
-}
-
-.switch-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.switch-label {
-  cursor: pointer;
-}
-
-.mono-input {
-  font-family: var(--font-mono);
-}
-
-.reply-editor :deep(.value-surface) {
-  min-height: 76px;
-}
-
-@media (min-width: 720px) {
-  .switch-grid,
-  .field-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .field-grid--single {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ALL_SERVERS } from '@/components/commands/use_custom_commands'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
+import Switch from '@/components/ui/Switch.vue'
 
 const props = defineProps({
   commands: { type: Array, required: true },
@@ -13,11 +14,15 @@ const props = defineProps({
   canAdd: { type: Boolean, default: true },
   disabled: { type: Boolean, default: false },
 })
-const emit = defineEmits(['select', 'add'])
+const emit = defineEmits(['select', 'add', 'set-enabled'])
 const { t } = useI18n()
 
 function item_changed(index) {
   return JSON.stringify(props.commands[index]) !== JSON.stringify(props.savedCommands[index])
+}
+
+function command_label(command) {
+  return command.name || t('custom_commands.unnamed')
 }
 
 function server_label(command) {
@@ -34,43 +39,63 @@ function server_label(command) {
       <Badge variant="neutral">{{ commands.length }}</Badge>
     </header>
     <nav class="command-nav">
-      <button
+      <div
         v-for="(command, index) in commands"
         :key="itemKeys[index]"
-        type="button"
-        class="command-item"
-        :class="{
-          'command-item--active': selectedIndex === index,
-          'command-item--disabled': !command.enabled,
-        }"
-        :aria-current="selectedIndex === index ? 'location' : undefined"
-        :disabled="disabled"
-        @click="emit('select', index)"
+        class="command-row"
+        :class="{ 'command-row--active': selectedIndex === index }"
+        :data-disabled="disabled || undefined"
       >
-        <span class="command-item-body">
-          <span class="command-item-name">
-            {{ command.name || t('custom_commands.unnamed') }}
+        <button
+          type="button"
+          class="command-item"
+          :class="{ 'command-item--disabled': !command.enabled }"
+          :aria-current="selectedIndex === index ? 'location' : undefined"
+          :disabled="disabled"
+          @click="emit('select', index)"
+        >
+          <span class="command-item-body">
+            <span class="command-item-name">{{ command_label(command) }}</span>
+            <span class="command-item-meta">
+              <Icon
+                v-if="command.admin_only"
+                icon="lucide:shield-check"
+                width="12"
+                :aria-label="t('custom_commands.admin_only')"
+              />
+              <span class="command-item-server">{{ server_label(command) }}</span>
+            </span>
           </span>
-          <span class="command-item-meta">
-            <Icon
-              v-if="command.admin_only"
-              icon="lucide:shield-check"
-              width="12"
-              :aria-label="t('custom_commands.admin_only')"
-            />
-            <span class="command-item-server">{{ server_label(command) }}</span>
-          </span>
-        </span>
-        <span
-          v-if="item_changed(index)"
-          class="command-dot"
-          :title="t('custom_commands.unsaved')"
-          :aria-label="t('custom_commands.unsaved')"
-        />
-      </button>
+          <span
+            v-if="item_changed(index)"
+            class="command-dot"
+            :title="t('custom_commands.unsaved')"
+            :aria-label="t('custom_commands.unsaved')"
+          />
+        </button>
+        <div class="command-actions">
+          <Switch
+            :model-value="command.enabled"
+            :disabled="disabled"
+            :aria-label="
+              t('custom_commands.toggle_command', {
+                name: command_label(command),
+              })
+            "
+            :title="t(command.enabled ? 'common.enabled' : 'common.disabled')"
+            @update:model-value="emit('set-enabled', index, $event)"
+          />
+        </div>
+      </div>
     </nav>
     <footer class="command-list-footer">
-      <Button variant="secondary" size="sm" :disabled="!canAdd || disabled" @click="emit('add')">
+      <Button
+        variant="secondary"
+        size="sm"
+        :disabled="!canAdd || disabled"
+        :title="!canAdd ? t('custom_commands.limit_reached') : undefined"
+        @click="emit('add')"
+      >
         <Icon icon="lucide:plus" width="15" />
         {{ t('custom_commands.add') }}
       </Button>
@@ -105,28 +130,49 @@ function server_label(command) {
   scrollbar-width: thin;
 }
 
+.command-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--radius);
+  transition: background-color var(--transition);
+}
+
+.command-row:not(.command-row--active):hover:not([data-disabled]) {
+  background: var(--hover);
+}
+
+.command-row--active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.command-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding-inline-end: var(--space-2);
+}
+
 .command-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border-radius: var(--radius);
   color: var(--text-muted);
   text-align: left;
-  transition:
-    background-color var(--transition),
-    color var(--transition);
+  transition: color var(--transition);
 }
 
-.command-item:hover:not(:disabled) {
-  background: var(--hover);
+.command-row:not(.command-row--active):hover:not([data-disabled]) .command-item {
   color: var(--text);
 }
 
-.command-item--active {
-  background: var(--accent-soft);
+.command-row--active .command-item {
   color: var(--accent);
 }
 
@@ -190,10 +236,8 @@ function server_label(command) {
     overflow-y: hidden;
   }
 
-  .command-item {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 10rem;
+  .command-row {
+    flex: 0 0 13rem;
   }
 }
 </style>

@@ -1,13 +1,31 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { use_toast } from '@/composables/use_toast'
 import { http } from '@/utils/http'
 
 export const ALL_SERVERS = '*'
+export const SENDER_PLAYER = 'sender_player'
+export const RESERVED_PLACEHOLDERS = [SENDER_PLAYER, 'server', 'response']
+const PARAMETER_NAME_PATTERN = /^[a-z][a-z0-9_]{0,39}$/
 const ENDPOINT = '/api/commands/custom'
 
+/** 可用于模板变量的参数名：去重、符合命名规则且不与保留变量重名 */
+export function command_parameter_names(parameters) {
+  return [...new Set(parameters ?? [])].filter(
+    (name) => PARAMETER_NAME_PATTERN.test(name) && !RESERVED_PLACEHOLDERS.includes(name),
+  )
+}
+
 function clone_commands(commands) {
-  return JSON.parse(JSON.stringify(commands ?? []))
+  return JSON.parse(
+    JSON.stringify(
+      (commands ?? []).map((command) => ({
+        require_binding: false,
+        parameters: [],
+        ...command,
+      })),
+    ),
+  )
 }
 
 function serialize_item(command) {
@@ -20,6 +38,8 @@ function default_command() {
     description: '',
     enabled: true,
     admin_only: true,
+    require_binding: false,
+    parameters: [],
     action: { type: 'minecraft_command', server: '', command: '', reply: '{response}' },
   }
 }
@@ -51,21 +71,24 @@ export function use_custom_commands() {
   })
   const enabled_count = computed(() => commands.value.filter((command) => command.enabled).length)
   const selected_command = computed(() => commands.value[selected_index.value] ?? null)
-
-  watch(commands, () => (error_message.value = ''), { deep: true })
-
-  function show_error(error) {
+  function save_error_message(error) {
     if (error?.code === 422) {
       try {
-        const [field_error] = JSON.parse(error.message)
-        const field = field_error.loc.slice(1).join('.')
-        error_message.value = t('custom_commands.invalid_field', { field, reason: field_error.msg })
-        return
+        const [{ loc, msg }] = JSON.parse(error.message)
+        const [, collection, index, ...field_path] = loc
+        if (collection === 'commands' && Number.isInteger(index)) {
+          const name = commands.value[index]?.name || t('custom_commands.new_command')
+          const field = field_path.join('.')
+          return field
+            ? t('custom_commands.invalid_command_field', { name, field, reason: msg })
+            : t('custom_commands.invalid_command', { name, reason: msg })
+        }
+        return msg
       } catch {
-        // 其他 422 响应沿用服务器文案
+        // 其他响应沿用服务器文案
       }
     }
-    error_message.value = error?.message || t('common.operation_failed')
+    return error?.message || t('common.operation_failed')
   }
 
   function sync_selection() {
@@ -91,7 +114,7 @@ export function use_custom_commands() {
       apply_snapshot(snapshot)
       configuration_loaded.value = true
     } catch (error) {
-      show_error(error)
+      error_message.value = error?.message || t('common.operation_failed')
     } finally {
       loading.value = false
     }
@@ -119,7 +142,6 @@ export function use_custom_commands() {
 
   async function save_commands() {
     if (saving.value || changed_count.value === 0) return
-    error_message.value = ''
     saving.value = true
     try {
       apply_snapshot(
@@ -127,7 +149,7 @@ export function use_custom_commands() {
       )
       toast.success(t('custom_commands.saved'))
     } catch (error) {
-      show_error(error)
+      toast.error(save_error_message(error))
     } finally {
       saving.value = false
     }

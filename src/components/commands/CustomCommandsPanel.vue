@@ -55,6 +55,10 @@ function handle_remove(index) {
   remove_draft_command(index)
 }
 
+function set_enabled(index, enabled) {
+  commands.value[index].enabled = enabled
+}
+
 onMounted(load_commands)
 </script>
 
@@ -67,7 +71,7 @@ onMounted(load_commands)
       @save="save_commands"
     >
       <template #left>
-        <span class="commands-summary">
+        <span class="form-hint">
           {{
             t('custom_commands.summary', {
               total: commands.length,
@@ -83,7 +87,7 @@ onMounted(load_commands)
       <span>{{ error_message }}</span>
     </p>
 
-    <div class="commands-content">
+    <div>
       <div v-if="loading" class="card">
         <div class="loading-block" role="status">
           <Spinner :size="18" />
@@ -130,9 +134,11 @@ onMounted(load_commands)
           :disabled="saving"
           @select="select_command"
           @add="add_command"
+          @set-enabled="set_enabled"
         />
         <CustomCommandFields
           v-if="selected_command"
+          :key="item_keys[selected_index]"
           v-model="commands[selected_index]"
           :server-options="field_id + '-servers'"
           :disabled="saving"
@@ -146,11 +152,6 @@ onMounted(load_commands)
 <style scoped>
 .custom-commands-panel {
   container: custom-commands-panel / inline-size;
-}
-
-.commands-summary {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
 }
 
 .command-error,
@@ -187,13 +188,6 @@ onMounted(load_commands)
   color: var(--warning);
 }
 
-.commands-content {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .commands-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -201,9 +195,14 @@ onMounted(load_commands)
   align-items: start;
 }
 
-@container custom-commands-panel (min-width: 52rem) {
+@container custom-commands-panel (min-width: 46rem) {
   .commands-layout {
     grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+  }
+
+  .command-list {
+    position: sticky;
+    top: var(--space-4);
   }
 }
 </style>

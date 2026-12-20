@@ -1,14 +1,26 @@
 <script setup>
+import { ref } from 'vue'
 import { TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent } from 'reka-ui'
 
-defineProps({
+const props = defineProps({
   text: { type: String, required: true },
+  openOnClick: { type: Boolean, default: false },
 })
+
+const open = ref(false)
+
+function handle_trigger_click() {
+  if (props.openOnClick) open.value = true
+}
 </script>
 
 <template>
-  <TooltipRoot>
-    <TooltipTrigger as-child>
+  <TooltipRoot v-model:open="open" :disable-closing-trigger="openOnClick || undefined">
+    <TooltipTrigger
+      as-child
+      :aria-expanded="openOnClick ? open : undefined"
+      @click="handle_trigger_click"
+    >
       <slot />
     </TooltipTrigger>
     <TooltipPortal>
