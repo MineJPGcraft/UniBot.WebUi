@@ -9,18 +9,27 @@ import { onMounted, ref, useId, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import Button from '@/components/ui/Button.vue'
+import Dialog from '@/components/ui/Dialog.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import ConfigTabActions from '@/components/config/ConfigTabActions.vue'
 import CustomCommandFields from '@/components/commands/CustomCommandFields.vue'
 import CustomCommandList from '@/components/commands/CustomCommandList.vue'
 import { use_custom_commands } from '@/components/commands/use_custom_commands'
+import { use_task_submit } from '@/composables/use_task_submit'
+import { use_toast } from '@/composables/use_toast'
 import { use_list_keys } from '@/composables/use_list_keys'
+import { useExtensionStore } from '@/stores/extension'
 
 const { t } = useI18n()
+const toast = use_toast()
+const extension_store = useExtensionStore()
+const { submit_task } = use_task_submit()
 const field_id = useId()
 const { key_for, remove: remove_key } = use_list_keys()
 const item_keys = ref([])
+const reload_prompt_open = ref(false)
+const reloading = ref(false)
 const {
   commands,
   saved_commands,
@@ -59,6 +68,26 @@ function set_enabled(index, enabled) {
   commands.value[index].enabled = enabled
 }
 
+async function handle_save() {
+  if (await save_commands()) reload_prompt_open.value = true
+}
+
+/** 热重载全部扩展：保存自定义指令后由用户确认触发 */
+async function reload_extensions() {
+  reloading.value = true
+  try {
+    const task = await submit_task(() => extension_store.reload(), t('extensions.reload_failed'))
+    if (!task) return
+    await extension_store.fetch_installed({ silent: true })
+    toast.success(t('extensions.reload_success'))
+    reload_prompt_open.value = false
+  } finally {
+    reloading.value = false
+    // 重载会重建自定义指令服务并刷新 revision，静默同步快照避免后续保存冲突
+    await load_commands({ silent: true })
+  }
+}
+
 onMounted(load_commands)
 </script>
 
@@ -68,7 +97,7 @@ onMounted(load_commands)
       :change-count="changed_count"
       :saving="saving"
       @revert="revert_changes"
-      @save="save_commands"
+      @save="handle_save"
     >
       <template #left>
         <span class="form-hint">
@@ -97,7 +126,7 @@ onMounted(load_commands)
 
       <div v-else-if="!configuration_loaded" class="card">
         <EmptyState icon="lucide:square-terminal" :title="t('custom_commands.fetch_failed')">
-          <Button variant="secondary" size="sm" @click="load_commands">
+          <Button variant="secondary" size="sm" @click="load_commands()">
             {{ t('common.retry') }}
           </Button>
         </EmptyState>
@@ -146,6 +175,16 @@ onMounted(load_commands)
         />
       </div>
     </div>
+
+    <Dialog
+      v-model="reload_prompt_open"
+      :title="t('custom_commands.reload_prompt_title')"
+      :description="t('custom_commands.reload_prompt_description')"
+      :confirm-text="t('custom_commands.reload_prompt_confirm')"
+      :cancel-text="t('custom_commands.reload_prompt_cancel')"
+      :loading="reloading"
+      @confirm="reload_extensions"
+    />
   </section>
 </template>
 

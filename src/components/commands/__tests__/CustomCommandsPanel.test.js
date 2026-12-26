@@ -1,14 +1,41 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import CustomCommandsPanel from '@/components/commands/CustomCommandsPanel.vue'
 import { http } from '@/utils/http'
 
 vi.mock('@/utils/http', () => ({ http: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }))
-const { toast_error } = vi.hoisted(() => ({ toast_error: vi.fn() }))
+const { toast_error, toast_success } = vi.hoisted(() => ({
+  toast_error: vi.fn(),
+  toast_success: vi.fn(),
+}))
 vi.mock('@/composables/use_toast', () => ({
-  use_toast: () => ({ success: vi.fn(), error: toast_error }),
+  use_toast: () => ({ success: toast_success, error: toast_error }),
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock('@/i18n', () => ({ t_global: (key) => key }))
+
+const DialogStub = {
+  props: ['modelValue', 'title', 'description', 'confirmText', 'cancelText', 'loading'],
+  emits: ['update:modelValue', 'confirm'],
+  template: `
+    <div v-if="modelValue" role="dialog">
+      <span class="dialog-title">{{ title }}</span>
+      <span class="dialog-description">{{ description }}</span>
+      <button class="dialog-cancel" @click="$emit('update:modelValue', false)">{{ cancelText }}</button>
+      <button class="dialog-confirm" @click="$emit('confirm')">{{ confirmText }}</button>
+    </div>
+  `,
+}
+
+function mount_panel() {
+  return mount(CustomCommandsPanel, {
+    global: {
+      plugins: [createPinia()],
+      stubs: { Icon: true, Dialog: DialogStub },
+    },
+  })
+}
 
 function find_button(wrapper, text) {
   return wrapper.findAll('button').find((button) => button.text().includes(text))
@@ -32,7 +59,7 @@ it('以指令列表和编辑卡片管理指令，插入占位符并保存配置'
     commands: [],
     server_ids: ['survival'],
   })
-  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount_panel()
   await flushPromises()
   expect(wrapper.text()).toContain('custom_commands.empty')
 
@@ -151,7 +178,7 @@ it('可切换为向全部服务器发送指令', async () => {
     commands: initial,
     server_ids: ['survival'],
   })
-  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount_panel()
   await flushPromises()
   expect(wrapper.get('.command-item-server').text()).toBe('survival')
   const all_servers_switch = wrapper.get('[id$="-all-servers"]')
@@ -188,7 +215,7 @@ it('保存校验失败时通过 Toast 提示并保留草稿', async () => {
     commands: [],
     server_ids: ['survival'],
   })
-  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount_panel()
   await flushPromises()
   await find_button(wrapper, 'custom_commands.add').trigger('click')
   await wrapper.get('input[id$="-name"]').setValue('online')
@@ -211,7 +238,7 @@ it('保存校验失败时通过 Toast 提示并保留草稿', async () => {
 
 it('仅为必填字段显示红色星号，保存前不显示错误', async () => {
   http.get.mockResolvedValue({ revision: 2, commands: [], server_ids: ['survival'] })
-  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount_panel()
   try {
     await flushPromises()
     await find_button(wrapper, 'custom_commands.add').trigger('click')
@@ -250,7 +277,7 @@ it('删除中间参数时保留其余参数的顺序与变量', async () => {
       },
     ],
   })
-  const wrapper = mount(CustomCommandsPanel, { global: { stubs: { Icon: true } } })
+  const wrapper = mount_panel()
   try {
     await flushPromises()
     expect(wrapper.findAll('.parameter-row')).toHaveLength(3)
@@ -270,4 +297,102 @@ it('删除中间参数时保留其余参数的顺序与变量', async () => {
   } finally {
     wrapper.unmount()
   }
+})
+
+function make_command(overrides = {}) {
+  return {
+    name: 'online',
+    description: '',
+    enabled: true,
+    admin_only: true,
+    require_binding: false,
+    parameters: [],
+    action: {
+      type: 'minecraft_command',
+      server: 'survival',
+      command: 'list',
+      reply: '{response}',
+    },
+    ...overrides,
+  }
+}
+
+it('保存成功后询问是否热重载扩展，选择稍后不提交重载', async () => {
+  const initial = [make_command()]
+  http.get.mockResolvedValue({
+    revision: 2,
+    load_failed: false,
+    commands: initial,
+    server_ids: ['survival'],
+  })
+  http.put.mockResolvedValue({
+    revision: 3,
+    load_failed: false,
+    commands: [make_command({ description: 'Updated' })],
+  })
+  const wrapper = mount_panel()
+  await flushPromises()
+
+  await wrapper.get('input[id$="-description"]').setValue('Updated')
+  await find_button(wrapper, 'config_view.save_changes').trigger('click')
+  await flushPromises()
+
+  const dialog = wrapper.get('[role=dialog]')
+  expect(dialog.get('.dialog-title').text()).toBe('custom_commands.reload_prompt_title')
+  expect(dialog.get('.dialog-description').text()).toBe('custom_commands.reload_prompt_description')
+  expect(dialog.get('.dialog-confirm').text()).toBe('custom_commands.reload_prompt_confirm')
+  expect(dialog.get('.dialog-cancel').text()).toBe('custom_commands.reload_prompt_cancel')
+
+  await dialog.get('.dialog-cancel').trigger('click')
+  expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+  expect(http.post).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it('确认热重载后提交扩展重载任务并同步指令快照', async () => {
+  const initial = [make_command()]
+  const saved = [make_command({ description: 'Updated' })]
+  const refreshed = [make_command({ description: 'Updated' })]
+  http.get.mockImplementation((path) => {
+    if (path === '/api/commands/custom') {
+      const refreshed_snapshot = http.put.mock.calls.length > 0
+      return Promise.resolve({
+        revision: refreshed_snapshot ? 5 : 2,
+        load_failed: false,
+        commands: refreshed_snapshot ? refreshed : initial,
+        server_ids: ['survival'],
+      })
+    }
+    if (path === '/api/tasks/task-1') {
+      return Promise.resolve({ id: 'task-1', status: 'succeeded' })
+    }
+    if (path === '/api/extensions') return Promise.resolve([])
+    return Promise.resolve({})
+  })
+  http.put.mockResolvedValueOnce({ revision: 3, load_failed: false, commands: saved })
+  http.post.mockResolvedValue({ id: 'task-1', status: 'pending' })
+  const wrapper = mount_panel()
+  await flushPromises()
+
+  await wrapper.get('input[id$="-description"]').setValue('Updated')
+  await find_button(wrapper, 'config_view.save_changes').trigger('click')
+  await flushPromises()
+  await wrapper.get('.dialog-confirm').trigger('click')
+  await flushPromises()
+
+  expect(http.post).toHaveBeenCalledWith('/api/extensions/reload', {})
+  expect(toast_success).toHaveBeenCalledWith('extensions.reload_success')
+  expect(wrapper.find('[role=dialog]').exists()).toBe(false)
+  expect(http.get).toHaveBeenCalledTimes(4)
+
+  const next_commands = [make_command({ description: 'Updated again' })]
+  http.put.mockResolvedValueOnce({ revision: 6, load_failed: false, commands: next_commands })
+  await wrapper.get('input[id$="-description"]').setValue('Updated again')
+  await find_button(wrapper, 'config_view.save_changes').trigger('click')
+  await flushPromises()
+  expect(http.put).toHaveBeenLastCalledWith('/api/commands/custom', {
+    revision: 5,
+    commands: next_commands,
+  })
+  wrapper.unmount()
 })

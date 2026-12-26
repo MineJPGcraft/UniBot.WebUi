@@ -19,6 +19,7 @@ const props = defineProps({
   placeholderHint: { type: String, default: '' },
   /** 编辑区 DOM id（供外部 label 关联） */
   editorId: { type: String, default: '' },
+  labelledBy: { type: String, default: '' },
   describedBy: { type: String, default: '' },
   required: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
@@ -498,8 +499,9 @@ function tag_label(name) {
       :class="{ 'value-surface--raw': raw_mode, 'value-surface--disabled': disabled }"
       :contenteditable="disabled ? 'false' : 'true'"
       :aria-disabled="disabled ? 'true' : undefined"
+      :aria-labelledby="labelledBy || undefined"
       :aria-describedby="describedBy || undefined"
-      :role="required ? 'textbox' : undefined"
+      :role="required || labelledBy ? 'textbox' : undefined"
       :aria-required="required || undefined"
       spellcheck="false"
       @input="on_input"
@@ -517,10 +519,12 @@ function tag_label(name) {
     <div class="drop-caret" :style="indicator_style" />
 
     <div v-if="placeholders.length" class="value-palette">
-      <span class="value-palette-label">{{ placeholderHint }}</span>
-      <span
+      <span v-if="placeholderHint" class="value-palette-label">{{ placeholderHint }}</span>
+      <button
         v-for="name in placeholders"
         :key="name"
+        type="button"
+        :disabled="disabled"
         class="ph-tag ph-tag--palette"
         :draggable="!disabled"
         :class="{
@@ -531,9 +535,9 @@ function tag_label(name) {
         @dragend="end_drag"
         @click="insert_placeholder(name)"
       >
-        <Icon icon="lucide:plus" width="11" />
+        <Icon icon="lucide:plus" width="11" aria-hidden="true" />
         <span>{{ tag_label(name) }}</span>
-      </span>
+      </button>
     </div>
   </div>
 </template>
@@ -611,6 +615,7 @@ function tag_label(name) {
 /* 占位符标签由 JS 动态创建，需 :deep 才能命中作用域样式 */
 .value-editor :deep(.ph-tag) {
   display: inline-block;
+  max-width: 100%;
   padding: 0 var(--space-1);
   margin: 0 1px;
   border-radius: 3px;
@@ -620,7 +625,8 @@ function tag_label(name) {
   font-size: var(--text-xs);
   font-weight: 500;
   line-height: 1.6;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: grab;
 }
 
@@ -642,6 +648,7 @@ function tag_label(name) {
 
 .value-editor .ph-tag--palette {
   display: inline-flex;
+  min-height: var(--space-6);
   align-items: center;
   gap: 2px;
   background: color-mix(in srgb, var(--text) 5%, transparent);

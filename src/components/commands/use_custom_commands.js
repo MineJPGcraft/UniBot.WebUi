@@ -71,6 +71,33 @@ export function use_custom_commands() {
   })
   const enabled_count = computed(() => commands.value.filter((command) => command.enabled).length)
   const selected_command = computed(() => commands.value[selected_index.value] ?? null)
+  function field_label(field_path) {
+    const [section, key] = field_path
+    if (section === 'parameters') {
+      const index = Number(key)
+      return Number.isInteger(index) && index >= 0
+        ? t('custom_commands.parameter_name', { position: index + 1 })
+        : t('custom_commands.parameters')
+    }
+    if (section === 'action') {
+      const action_labels = {
+        server: 'custom_commands.server',
+        command: 'custom_commands.command',
+        reply: 'custom_commands.reply',
+        reply_header: 'custom_commands.reply_header',
+        reply_footer: 'custom_commands.reply_footer',
+      }
+      return t(action_labels[key] || 'custom_commands.action_section')
+    }
+    const labels = {
+      name: 'custom_commands.name',
+      description: 'custom_commands.command_description',
+      admin_only: 'custom_commands.admin_only',
+      require_binding: 'custom_commands.require_binding',
+    }
+    return labels[section] ? t(labels[section]) : field_path.join('.')
+  }
+
   function save_error_message(error) {
     if (error?.code === 422) {
       try {
@@ -78,9 +105,12 @@ export function use_custom_commands() {
         const [, collection, index, ...field_path] = loc
         if (collection === 'commands' && Number.isInteger(index)) {
           const name = commands.value[index]?.name || t('custom_commands.new_command')
-          const field = field_path.join('.')
-          return field
-            ? t('custom_commands.invalid_command_field', { name, field, reason: msg })
+          return field_path.length
+            ? t('custom_commands.invalid_command_field', {
+                name,
+                field: field_label(field_path),
+                reason: msg,
+              })
             : t('custom_commands.invalid_command', { name, reason: msg })
         }
         return msg
@@ -105,8 +135,9 @@ export function use_custom_commands() {
     sync_selection()
   }
 
-  async function load_commands() {
-    loading.value = true
+  async function load_commands(options = {}) {
+    const silent = options?.silent === true
+    if (!silent) loading.value = true
     error_message.value = ''
     try {
       const snapshot = await http.get(ENDPOINT)
@@ -116,7 +147,7 @@ export function use_custom_commands() {
     } catch (error) {
       error_message.value = error?.message || t('common.operation_failed')
     } finally {
-      loading.value = false
+      if (!silent) loading.value = false
     }
   }
 
@@ -141,15 +172,17 @@ export function use_custom_commands() {
   }
 
   async function save_commands() {
-    if (saving.value || changed_count.value === 0) return
+    if (saving.value || changed_count.value === 0) return false
     saving.value = true
     try {
       apply_snapshot(
         await http.put(ENDPOINT, { revision: revision.value, commands: commands.value }),
       )
       toast.success(t('custom_commands.saved'))
+      return true
     } catch (error) {
       toast.error(save_error_message(error))
+      return false
     } finally {
       saving.value = false
     }

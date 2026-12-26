@@ -16,7 +16,12 @@ const tabs = computed(() => [
 <template>
   <div class="page">
     <div class="page-header">
-      <h1 class="page-title">{{ t('nav.commands') }}</h1>
+      <div>
+        <h1 class="page-title">{{ t('nav.commands') }}</h1>
+        <p v-if="active_tab === 'custom'" class="page-desc">
+          {{ t('custom_commands.description') }}
+        </p>
+      </div>
     </div>
 
     <Tabs v-model="active_tab" :tabs="tabs">
