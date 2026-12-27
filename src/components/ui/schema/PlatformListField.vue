@@ -18,6 +18,7 @@ const props = defineProps({
   modelValue: { type: Array, default: () => [] },
   /** 可选平台（`{ value, label }` 数组） */
   options: { type: Array, default: () => [] },
+  placeholder: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
 })
 
@@ -27,21 +28,24 @@ const { t } = useI18n()
 
 const list_keys = use_list_keys()
 
+const resolved_placeholder = computed(
+  () => props.placeholder || t('ui.form_platform_target_placeholder'),
+)
+
 const items = computed(() => (Array.isArray(props.modelValue) ? props.modelValue : []))
 
 /** `平台:目标` 形式的单项拆分；无分隔符时按目标文本处理 */
-function split_item(item, fallback = '') {
+function split_item(item) {
   const separator = String(item || '').indexOf(':')
-  if (separator < 0) return { platform: fallback, target: String(item || '') }
+  if (separator < 0) return { platform: '', target: String(item || '') }
   return { platform: item.slice(0, separator), target: item.slice(separator + 1) }
 }
 
 function update_item(index, property, value) {
   const next = clone(items.value)
-  const fallback = props.options[0]?.value || ''
-  const entry = split_item(next[index], fallback)
+  const entry = split_item(next[index])
   entry[property] = value
-  next[index] = `${entry.platform}:${entry.target}`
+  next[index] = entry.platform ? `${entry.platform}:${entry.target}` : entry.target
   emit('update:modelValue', next)
 }
 
@@ -62,14 +66,14 @@ function remove_item(index) {
   <div class="field-list-editor">
     <div v-for="(item, index) in items" :key="list_keys.key_for(index)" class="field-platform-row">
       <Select
-        :model-value="split_item(item, options[0]?.value).platform"
+        :model-value="split_item(item).platform"
         :options="options"
         :disabled="disabled"
         @update:model-value="(value) => update_item(index, 'platform', value)"
       />
       <Input
         :model-value="split_item(item).target"
-        :placeholder="t('ui.form_platform_target_placeholder')"
+        :placeholder="resolved_placeholder"
         :disabled="disabled"
         @update:model-value="(value) => update_item(index, 'target', value)"
       />

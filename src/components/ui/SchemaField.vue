@@ -137,6 +137,7 @@ function update(value) {
     v-else-if="kind === 'platform_list'"
     :model-value="modelValue"
     :options="resolved['x-options'] || []"
+    :placeholder="resolved['x-item-placeholder']"
     :disabled="disabled"
     @update:model-value="update"
   />

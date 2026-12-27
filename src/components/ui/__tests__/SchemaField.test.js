@@ -263,6 +263,25 @@ describe('PlatformListField', () => {
     expect(target_input.element.value).toBe('12345')
   })
 
+  it('使用用户 ID 提示并保留所选平台', async () => {
+    const wrapper = mount_field({
+      schema: { ...schema, 'x-item-placeholder': '用户 ID' },
+      modelValue: ['qq:'],
+    })
+    const input = wrapper.find('.field-platform-row input')
+    expect(input.attributes('placeholder')).toBe('用户 ID')
+    await input.setValue('12345')
+    expect(last_emitted(wrapper)).toEqual(['qq:12345'])
+  })
+
+  it('未带前缀的 ID 需要明确选择平台', async () => {
+    const wrapper = mount_field({ schema, modelValue: ['12345'] })
+    expect(wrapper.find('.ui-select-trigger').text()).not.toContain('QQ')
+    wrapper.findComponent({ name: 'Select' }).vm.$emit('update:modelValue', 'qq')
+    await wrapper.vm.$nextTick()
+    expect(last_emitted(wrapper)).toEqual(['qq:12345'])
+  })
+
   it('切换平台保留目标文本', async () => {
     const wrapper = mount_field({ schema, modelValue: ['qq:12345'] })
     int_spy_call()
