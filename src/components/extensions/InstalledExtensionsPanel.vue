@@ -38,15 +38,7 @@ const { run } = use_async_action()
 const { ask_restart } = use_restart()
 const { submit_task } = use_task_submit()
 const { type_badges, state_label, state_variant } = use_extension_labels()
-const {
-  installed_list,
-  loading,
-  detail,
-  detail_loading,
-  config_values,
-  config_loading,
-  saving_config,
-} = storeToRefs(extension_store)
+const { installed_list, loading, saving_config } = storeToRefs(extension_store)
 
 /** 启停操作中的扩展 id */
 const toggling = ref('')
@@ -66,6 +58,16 @@ watchPostEffect(() => {
   heading?.focus()
   heading?.scrollIntoView({ block: 'center', inline: 'nearest' })
 })
+
+// 语言刷新仅更新同一扩展的字段文案，不覆盖本次打开的值。
+watch(
+  () => extension_store.detail,
+  (item) => {
+    if (snapshot.value && item?.id === snapshot.value.id && item.config_schema) {
+      snapshot.value.schema = item.config_schema
+    }
+  },
+)
 
 // 语言切换后 installed_list 会重新下发（名称 / 描述按新语言），同步弹窗内的展示信息
 watch(
@@ -124,23 +126,48 @@ async function uninstall_extension(extension) {
   }
 }
 
+// 草稿只读取同一次打开的完整快照，不读取并行请求各自更新的缓存。
+let generation = 0
+const snapshot = ref(null)
+
 async function open_config(extension) {
+  if (saving_config.value) return
+  const token = ++generation
+  snapshot.value = null
   active_extension_id.value = extension.id
   active_extension.value = extension
   config_open.value = true
   try {
-    await Promise.all([
+    const [item, values] = await Promise.all([
       extension_store.fetch_detail(extension.id),
       extension_store.fetch_config(extension.id),
     ])
+    if (token !== generation || !config_open.value) return
+    if (!item?.config_schema || item.id !== extension.id) {
+      throw new Error(t('extensions.config_fetch_failed'))
+    }
+    snapshot.value = { token, id: extension.id, schema: item.config_schema, values }
   } catch (error) {
+    if (token !== generation || !config_open.value) return
+    config_open.value = false
     toast.error(error.message || t('extensions.config_fetch_failed'))
   }
 }
 
 async function save_extension_config(values) {
+  const current = snapshot.value
+  if (!config_open.value || !current || saving_config.value) return
+  if (current.token !== generation || current.id !== active_extension.value?.id) return
+  const emptied = Object.entries(current.values).filter(
+    ([key, old]) =>
+      Array.isArray(old) && old.length && Array.isArray(values[key]) && !values[key].length,
+  )
+  if (emptied.length) {
+    const fields = emptied.map(([key]) => current.schema.properties?.[key]?.title || key).join(', ')
+    if (!window.confirm(t('extensions.config_clear_confirm', { fields }))) return
+  }
   try {
-    await extension_store.save_config(active_extension_id.value, values)
+    await extension_store.save_config(current.id, values)
     toast.success(t('extensions.config_save_success', { name: active_extension.value?.name }))
     config_open.value = false
   } catch (error) {
@@ -259,11 +286,12 @@ function is_enabled(extension) {
     </div>
 
     <ExtensionConfigDialog
+      :key="generation"
       v-model="config_open"
       :extension="active_extension"
-      :schema="detail?.config_schema"
-      :values="config_values"
-      :loading="detail_loading || config_loading"
+      :schema="snapshot?.schema"
+      :values="snapshot?.values"
+      :loading="!snapshot"
       :saving="saving_config"
       @save="save_extension_config"
     />

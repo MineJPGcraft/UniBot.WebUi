@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/stores/auth'
 import { flushPromises, mount } from '@vue/test-utils'
 import { TooltipProvider } from 'reka-ui'
 import { createPinia } from 'pinia'
@@ -61,4 +62,66 @@ it('为内置扩展显示启停说明问号，禁用提示随点击展示', asyn
   )
 
   wrapper.unmount()
+})
+
+it.each(['detail', 'values'])('等待同轮配置与详情后再启用保存，先返回 %s', async (first) => {
+  const pinia = createPinia()
+  useAuthStore(pinia).user = { role: 'admin' }
+  const item = {
+    id: 'Sample',
+    name: 'Sample',
+    state: 'enabled',
+    types: ['command'],
+    config_schema: { properties: { entries: { type: 'array' } } },
+  }
+  const values = { entries: ['one'] }
+  let finish
+  const pending = new Promise((resolve) => {
+    finish = resolve
+  })
+  http.get.mockImplementation((url) => {
+    if (url === '/api/extensions') return Promise.resolve([item])
+    if (url.endsWith('/config')) return first === 'values' ? Promise.resolve(values) : pending
+    return first === 'detail' ? Promise.resolve(item) : pending
+  })
+  const wrapper = mount(() => h(TooltipProvider, () => h(InstalledExtensionsPanel)), {
+    global: {
+      plugins: [pinia],
+      stubs: {
+        Icon: true,
+        ExtensionConfigDialog: {
+          name: 'ExtensionConfigDialog',
+          props: ['schema', 'values', 'loading'],
+          emits: ['save'],
+          template: '<div />',
+        },
+      },
+    },
+  })
+  const dialog = () => wrapper.getComponent({ name: 'ExtensionConfigDialog' })
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  try {
+    await flushPromises()
+    await wrapper.get('[title="extensions.installed_config_action"]').trigger('click')
+    await flushPromises()
+    expect(dialog().props('loading')).toBe(true)
+    expect(dialog().props('schema')).toBeUndefined()
+    dialog().vm.$emit('save', { entries: [] })
+    expect(http.patch).not.toHaveBeenCalled()
+    finish(first === 'detail' ? values : item)
+    await flushPromises()
+    expect(dialog().props('loading')).toBe(false)
+    expect(dialog().props('values')).toEqual(values)
+    dialog().vm.$emit('save', { entries: [] })
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(http.patch).not.toHaveBeenCalled()
+    dialog().vm.$emit('save', { entries: [] })
+    await flushPromises()
+    expect(http.patch).toHaveBeenCalledExactlyOnceWith('/api/extensions/Sample/config', {
+      entries: [],
+    })
+  } finally {
+    confirm.mockRestore()
+    wrapper.unmount()
+  }
 })

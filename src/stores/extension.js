@@ -12,6 +12,7 @@ export const useExtensionStore = defineStore('extension', () => {
   const loading = ref(false)
 
   // 扩展详情 + 配置 schema
+  let detail_request = 0
   const detail = ref(null)
   const detail_loading = ref(false)
   const config_values = ref({})
@@ -62,9 +63,12 @@ export const useExtensionStore = defineStore('extension', () => {
 
   /** 获取扩展详情；`silent` 用于语言切换等后台刷新（不触发 loading） */
   async function fetch_detail(extension_id, { silent = false } = {}) {
+    const request = ++detail_request
     if (!silent) detail_loading.value = true
     try {
-      detail.value = await http.get(`/api/extensions/items/${encodeURIComponent(extension_id)}`)
+      const result = await http.get(`/api/extensions/items/${encodeURIComponent(extension_id)}`)
+      if (request === detail_request) detail.value = result
+      return result
     } finally {
       if (!silent) detail_loading.value = false
     }
@@ -74,8 +78,12 @@ export const useExtensionStore = defineStore('extension', () => {
   async function fetch_config(extension_id, { silent = false } = {}) {
     if (!silent) config_loading.value = true
     try {
-      config_values.value =
-        (await http.get(`/api/extensions/${encodeURIComponent(extension_id)}/config`)) || {}
+      const result = await http.get(`/api/extensions/${encodeURIComponent(extension_id)}/config`)
+      if (!result || typeof result !== 'object' || Array.isArray(result)) {
+        throw new Error(t_global('extensions.config_fetch_failed'))
+      }
+      config_values.value = result
+      return result
     } finally {
       if (!silent) config_loading.value = false
     }
