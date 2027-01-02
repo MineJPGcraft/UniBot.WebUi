@@ -17,8 +17,10 @@ import { use_restart } from '@/composables/use_restart'
 import { use_toast } from '@/composables/use_toast'
 import { use_task_submit } from '@/composables/use_task_submit'
 import { use_async_action } from '@/composables/use_async_action'
+import { use_extension_config_dialog } from '@/composables/use_extension_config_dialog'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
+import Dialog from '@/components/ui/Dialog.vue'
 import Switch from '@/components/ui/Switch.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -39,13 +41,21 @@ const { ask_restart } = use_restart()
 const { submit_task } = use_task_submit()
 const { type_badges, state_label, state_variant } = use_extension_labels()
 const { installed_list, loading, saving_config } = storeToRefs(extension_store)
+const {
+  config_open,
+  active_extension,
+  active_extension_id,
+  generation,
+  snapshot,
+  clear_open,
+  clear_description,
+  open_config,
+  save_extension_config,
+  confirm_clear,
+} = use_extension_config_dialog()
 
 /** 启停操作中的扩展 id */
 const toggling = ref('')
-const config_open = ref(false)
-const active_extension = ref(null)
-/** 当前配置弹窗所示扩展 id：列表刷新（如语言切换）后据此同步名称 / 描述 */
-const active_extension_id = ref('')
 
 const highlighted_extension_id = computed(() => {
   if (!props.targetExtensionId || loading.value) return ''
@@ -58,16 +68,6 @@ watchPostEffect(() => {
   heading?.focus()
   heading?.scrollIntoView({ block: 'center', inline: 'nearest' })
 })
-
-// 语言刷新仅更新同一扩展的字段文案，不覆盖本次打开的值。
-watch(
-  () => extension_store.detail,
-  (item) => {
-    if (snapshot.value && item?.id === snapshot.value.id && item.config_schema) {
-      snapshot.value.schema = item.config_schema
-    }
-  },
-)
 
 // 语言切换后 installed_list 会重新下发（名称 / 描述按新语言），同步弹窗内的展示信息
 watch(
@@ -123,55 +123,6 @@ async function uninstall_extension(extension) {
   if (task) {
     emit('changed')
     toast.success(t('extensions.installed_uninstall_success', { name: extension.name }))
-  }
-}
-
-// 草稿只读取同一次打开的完整快照，不读取并行请求各自更新的缓存。
-let generation = 0
-const snapshot = ref(null)
-
-async function open_config(extension) {
-  if (saving_config.value) return
-  const token = ++generation
-  snapshot.value = null
-  active_extension_id.value = extension.id
-  active_extension.value = extension
-  config_open.value = true
-  try {
-    const [item, values] = await Promise.all([
-      extension_store.fetch_detail(extension.id),
-      extension_store.fetch_config(extension.id),
-    ])
-    if (token !== generation || !config_open.value) return
-    if (!item?.config_schema || item.id !== extension.id) {
-      throw new Error(t('extensions.config_fetch_failed'))
-    }
-    snapshot.value = { token, id: extension.id, schema: item.config_schema, values }
-  } catch (error) {
-    if (token !== generation || !config_open.value) return
-    config_open.value = false
-    toast.error(error.message || t('extensions.config_fetch_failed'))
-  }
-}
-
-async function save_extension_config(values) {
-  const current = snapshot.value
-  if (!config_open.value || !current || saving_config.value) return
-  if (current.token !== generation || current.id !== active_extension.value?.id) return
-  const emptied = Object.entries(current.values).filter(
-    ([key, old]) =>
-      Array.isArray(old) && old.length && Array.isArray(values[key]) && !values[key].length,
-  )
-  if (emptied.length) {
-    const fields = emptied.map(([key]) => current.schema.properties?.[key]?.title || key).join(', ')
-    if (!window.confirm(t('extensions.config_clear_confirm', { fields }))) return
-  }
-  try {
-    await extension_store.save_config(current.id, values)
-    toast.success(t('extensions.config_save_success', { name: active_extension.value?.name }))
-    config_open.value = false
-  } catch (error) {
-    toast.error(error.message || t('extensions.config_save_failed'))
   }
 }
 
@@ -294,6 +245,17 @@ function is_enabled(extension) {
       :loading="!snapshot"
       :saving="saving_config"
       @save="save_extension_config"
+    />
+
+    <!-- 清空列表确认 -->
+    <Dialog
+      v-model="clear_open"
+      :title="t('extensions.config_clear_title')"
+      :description="clear_description"
+      :confirm-text="t('extensions.config_clear_action')"
+      confirm-variant="danger"
+      :loading="saving_config"
+      @confirm="confirm_clear"
     />
   </div>
 </template>

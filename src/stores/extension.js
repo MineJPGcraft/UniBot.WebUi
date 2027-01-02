@@ -15,7 +15,6 @@ export const useExtensionStore = defineStore('extension', () => {
   let detail_request = 0
   const detail = ref(null)
   const detail_loading = ref(false)
-  const config_values = ref({})
   const config_loading = ref(false)
   const saving_config = ref(false)
 
@@ -82,7 +81,6 @@ export const useExtensionStore = defineStore('extension', () => {
       if (!result || typeof result !== 'object' || Array.isArray(result)) {
         throw new Error(t_global('extensions.config_fetch_failed'))
       }
-      config_values.value = result
       return result
     } finally {
       if (!silent) config_loading.value = false
@@ -101,7 +99,6 @@ export const useExtensionStore = defineStore('extension', () => {
     saving_config.value = true
     try {
       await http.patch(`/api/extensions/${encodeURIComponent(extension_id)}/config`, values)
-      await fetch_config(extension_id)
     } finally {
       saving_config.value = false
     }
@@ -288,7 +285,6 @@ export const useExtensionStore = defineStore('extension', () => {
     loading,
     detail,
     detail_loading,
-    config_values,
     config_loading,
     saving_config,
     renderers,
