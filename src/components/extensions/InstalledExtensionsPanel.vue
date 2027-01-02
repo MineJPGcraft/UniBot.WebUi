@@ -17,8 +17,10 @@ import { use_restart } from '@/composables/use_restart'
 import { use_toast } from '@/composables/use_toast'
 import { use_task_submit } from '@/composables/use_task_submit'
 import { use_async_action } from '@/composables/use_async_action'
+import { use_extension_config_dialog } from '@/composables/use_extension_config_dialog'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
+import Dialog from '@/components/ui/Dialog.vue'
 import Switch from '@/components/ui/Switch.vue'
 import Spinner from '@/components/ui/Spinner.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -38,22 +40,22 @@ const { run } = use_async_action()
 const { ask_restart } = use_restart()
 const { submit_task } = use_task_submit()
 const { type_badges, state_label, state_variant } = use_extension_labels()
+const { installed_list, loading, saving_config } = storeToRefs(extension_store)
 const {
-  installed_list,
-  loading,
-  detail,
-  detail_loading,
-  config_values,
-  config_loading,
-  saving_config,
-} = storeToRefs(extension_store)
+  config_open,
+  active_extension,
+  active_extension_id,
+  generation,
+  snapshot,
+  clear_open,
+  clear_description,
+  open_config,
+  save_extension_config,
+  confirm_clear,
+} = use_extension_config_dialog()
 
 /** 启停操作中的扩展 id */
 const toggling = ref('')
-const config_open = ref(false)
-const active_extension = ref(null)
-/** 当前配置弹窗所示扩展 id：列表刷新（如语言切换）后据此同步名称 / 描述 */
-const active_extension_id = ref('')
 
 const highlighted_extension_id = computed(() => {
   if (!props.targetExtensionId || loading.value) return ''
@@ -121,30 +123,6 @@ async function uninstall_extension(extension) {
   if (task) {
     emit('changed')
     toast.success(t('extensions.installed_uninstall_success', { name: extension.name }))
-  }
-}
-
-async function open_config(extension) {
-  active_extension_id.value = extension.id
-  active_extension.value = extension
-  config_open.value = true
-  try {
-    await Promise.all([
-      extension_store.fetch_detail(extension.id),
-      extension_store.fetch_config(extension.id),
-    ])
-  } catch (error) {
-    toast.error(error.message || t('extensions.config_fetch_failed'))
-  }
-}
-
-async function save_extension_config(values) {
-  try {
-    await extension_store.save_config(active_extension_id.value, values)
-    toast.success(t('extensions.config_save_success', { name: active_extension.value?.name }))
-    config_open.value = false
-  } catch (error) {
-    toast.error(error.message || t('extensions.config_save_failed'))
   }
 }
 
@@ -259,13 +237,25 @@ function is_enabled(extension) {
     </div>
 
     <ExtensionConfigDialog
+      :key="generation"
       v-model="config_open"
       :extension="active_extension"
-      :schema="detail?.config_schema"
-      :values="config_values"
-      :loading="detail_loading || config_loading"
+      :schema="snapshot?.schema"
+      :values="snapshot?.values"
+      :loading="!snapshot"
       :saving="saving_config"
       @save="save_extension_config"
+    />
+
+    <!-- 清空列表确认 -->
+    <Dialog
+      v-model="clear_open"
+      :title="t('extensions.config_clear_title')"
+      :description="clear_description"
+      :confirm-text="t('extensions.config_clear_action')"
+      confirm-variant="danger"
+      :loading="saving_config"
+      @confirm="confirm_clear"
     />
   </div>
 </template>
